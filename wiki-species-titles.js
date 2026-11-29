@@ -69,6 +69,7 @@ window.SHARKDLE_WIKIPEDIA_TITLES = {
   "Gummy Shark": "Gummy shark",
   "Leopard Shark": "Leopard shark",
   "Indian Bramble Shark": "Echinorhinus roinee",
+  "Dudgeon's Walking Shark": "Hemiscyllium dudgeonae",
   "Dasyatis hypostigma": "Groovebelly stingray",
   "Fluvitrygon kittipongi": "Roughback whipray",
   "Hypanus berthalutzae": "Hypanus berthalutzae",

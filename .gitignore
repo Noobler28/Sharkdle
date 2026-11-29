@@ -3,6 +3,9 @@
 .codex/
 .agents/
 node_modules/
+.venv/
+__pycache__/
+*.py[cod]
 .env
 .env.*
 !.env.example
@@ -14,3 +17,7 @@ verification/stress-results.json
 verification/*.png
 verification/*.jpg
 verification/firebase-emulator/results.json
+
+# Reproducible mobile build output
+SharkdleMobile/dist/
+SharkdleMobile/verification/

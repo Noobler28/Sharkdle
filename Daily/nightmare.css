@@ -160,6 +160,23 @@ body.nightmare-mode .category.correct { border-color: rgba(181,18,27,.62); }
 .nightmare-dossier strong { color: #fff; font-size: 16px; }
 .nightmare-result-note { display:grid; justify-items:center; gap:12px; margin:18px 0; padding:12px; border:1px solid rgba(181,18,27,.35); border-radius:8px; text-align:center; }
 .nightmare-result-note button { padding:11px 16px; border-radius:8px; font-weight:900; cursor:pointer; }
+.nightmare-forfeit-reason {
+    margin: 0 auto 20px;
+    padding: 12px 16px;
+    border: 1px solid #ae4e57;
+    border-radius: 8px;
+    background: #390e17;
+    color: #ffe1e4;
+    font: 700 18px/1.4 'Barlow', sans-serif;
+}
+
+.nightmare-forfeit-image {
+    display: block;
+    width: min(100%, 280px);
+    height: auto;
+    margin: 16px auto;
+}
+
 .nightmare-insult {
     margin: 20px auto !important;
     padding: 20px;

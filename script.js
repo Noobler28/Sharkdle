@@ -4018,6 +4018,7 @@ async function spinDailyWheel() {
     }
 
     showSpinWheelRewardModal(reward, grantResult);
+    window.recordNewYearsEventActivity?.("wheel", 1);
 
     renderCratesButton();
     renderCratesModal();
@@ -7634,6 +7635,7 @@ async function openCrate(crateId = "reef") {
         }
         renderCratesButton();
         renderCratesModal();
+        window.recordNewYearsEventActivity?.("crate", 1);
 
         if (getCrateInstantOpenEnabled(profileData)) {
             finalizeCrateRewardPresentation(reward, duplicateReward, duplicateXpAward, crateId);
@@ -8011,6 +8013,7 @@ allBadges.push(
     { id: "Paradise", name: "Paradise", emoji: "\u{1F334}", description: "A summer crate badge." },
     { id: "Christmas", name: "Christmas", emoji: "\u{1F384}", description: "A christmas crate badge." },
     { id: "advent-2026", name: "Advent 2026", emoji: "\u{1F381}", description: "Exclusive completion badge for opening all 31 Advent Calendar 2026 gifts.", rarity: "exclusive" },
+    { id: "gretel", name: "Gretel", emoji: "\u{1F386}", description: "Awarded for uncovering Gretchen's story in the New Year 2027 event.", rarity: "exclusive" },
     { id: "Present", name: "Present", emoji: "\u{1F381}", description: "A christmas crate badge." },
     { id: "Snowflake", name: "Snowflake", emoji: "\u{2744}\uFE0F", description: "A christmas crate badge." },
     { id: "Santa", name: "Santa", emoji: "\u{1F385}", description: "A christmas crate badge." },
@@ -10619,6 +10622,7 @@ async function buyPearlShopItem(itemId) {
 
     setPearlCount(profileData, pearls - item.price, { markChanged: true });
     const nextProfile = await persistPearlShopPurchase(profileData, itemId, item);
+    window.recordNewYearsEventActivity?.("pearls", item.price);
     window.SharkdleCorners?.award('explore_pearl_purchase');
     updateHomeV3Sidebar(nextProfile);
     renderPearlShop(nextProfile);
@@ -14510,6 +14514,7 @@ function getShortCosmeticSourceLabel(source = "Reward") {
 
 function getThemeCosmeticMeta(theme) {
     if (theme.id === "advent-2026") return { rarity: "exclusive", category: "reward", source: "Advent 2026" };
+    if (theme.id === "blood-and-bones") return { rarity: "legendary", category: "reward", source: "No Mercy Mode" };
     if (theme.retired) return { rarity: theme.legacyLevel >= 20 ? "legendary" : theme.legacyLevel >= 15 ? "epic" : "rare", category: "pass", source: theme.source, passLevel: theme.legacyLevel, passNumber: 1 };
     const passReward = sharkPassRewards.find(reward => reward.type === "theme" && reward.themeId === theme.id);
     const crateReward = getAllCrateRewardPools()

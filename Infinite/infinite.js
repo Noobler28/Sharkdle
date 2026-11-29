@@ -138,6 +138,8 @@ function applySpeciesModeCopy() {
 
 const speciesMode = getSpeciesModeConfig(getRequestedSpeciesMode());
 const maxAttempts = speciesMode.key === "mixed" ? 12 : 8;
+const categoryRevealUnlockGuesses = maxAttempts / 2;
+const categoryRevealUnlockMessage = `Hints unlock after ${categoryRevealUnlockGuesses} guesses.`;
 function getSpeciesType(species) {
     if (species?.order === "Chimaeriformes") return "chimaera";
     if (species?.order === "Rajiformes" || /\bskate\b/i.test(`${species?.name || ""} ${species?.family || ""}`)) return "skate";
@@ -623,6 +625,15 @@ function updateCategoryRevealPanel() {
         return;
     }
 
+    if (maxAttempts - attempts < categoryRevealUnlockGuesses) {
+        if (result) result.textContent = categoryRevealUnlockMessage;
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Hint Locked";
+        }
+        return;
+    }
+
     if (!authUser) {
         if (result) result.textContent = `Reveal one undiscovered category for ${CATEGORY_REVEAL_PRICE} pearls.`;
         if (button) {
@@ -664,6 +675,12 @@ async function buyCategoryReveal() {
     const availableOptions = getAvailableCategoryRevealOptions();
     if (!availableOptions.length) {
         setCategoryRevealMessage("You already discovered every category.", "info");
+        updateCategoryRevealPanel();
+        return;
+    }
+
+    if (maxAttempts - attempts < categoryRevealUnlockGuesses) {
+        setCategoryRevealMessage(categoryRevealUnlockMessage, "info");
         updateCategoryRevealPanel();
         return;
     }
@@ -931,6 +948,9 @@ function makeGuess() {
         updateStats(true, guessesTaken);
         window.recordThanksgivingEventActivity?.("infinitePlay", 1);
         window.recordThanksgivingEventActivity?.("infiniteWin", 1);
+        window.recordNewYearsEventActivity?.("infiniteWin", 1, speciesMode.key);
+        window.recordNewYearsEventActivity?.("win", 1);
+        if (speciesMode.key === "sharks") window.recordNewYearsEventActivity?.("species", 1, targetShark.name);
         recordInfiniteSpeciesHistory(true);
         window.SharkdleCorners?.win('infinite', speciesMode.key === 'rays', guessesTaken);
 

@@ -559,6 +559,11 @@ service cloud.firestore {
             && request.resource.data.part in [1, 2]
             && request.resource.data.updatedBy == request.auth.uid
             && request.resource.data.updatedAt == request.time)
+          || (configId == "newYearsEvent"
+            && request.resource.data.keys().hasOnly(['enabled', 'updatedBy', 'updatedAt'])
+            && request.resource.data.enabled is bool
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.updatedAt == request.time)
           || isValidRngNextRollCommand()
         );
       allow delete: if isDeveloper();

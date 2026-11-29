@@ -237,7 +237,7 @@ const NIGHTMARE_INSULTS = [
     "Go back to normal mode. You aren't cut out for this.",
     "Do you even know what sharks are?",
     "I thought you were supposed to be good at this.",
-    "This game isn't for everyone... especially you....",
+    "This game isn't for everyone... especially not you....",
     "Still think it's too easy?",
     "Don't give up. You're almost there. NOT.",
     "Do you hate yourself yet?",
@@ -323,21 +323,26 @@ let nightmareGuardRef = null;
 let nightmareGuardUnsubscribe = null;
 let nightmareGuardHeartbeat = null;
 let nightmareGuardStartPromise = Promise.resolve();
+let nightmareOwnerUnsubscribe = null;
 
 function finishNightmareCrossDeviceGuard(status) {
+    nightmareOwnerUnsubscribe?.();
+    nightmareOwnerUnsubscribe = null;
     if (!nightmareGuardRef) return;
     const ref = nightmareGuardRef;
     if (nightmareGuardHeartbeat) window.clearInterval(nightmareGuardHeartbeat);
     nightmareGuardHeartbeat = null;
     nightmareGuardStartPromise.then(async () => {
         try {
-            const snapshot = await ref.get();
-            const guard = snapshot.data()?.modes?.nightmareGuard;
-            if (guard?.runId !== nightmareRunId || guard.status !== "active") return;
-            await ref.update({
-                "modes.nightmareGuard.status": status,
-                "modes.nightmareGuard.endedAt": Date.now(),
-                "modes.nightmareGuard.expiresAt": 0
+            await db.runTransaction(async transaction => {
+                const snapshot = await transaction.get(ref);
+                const guard = snapshot.data()?.modes?.nightmareGuard;
+                if (guard?.runId !== nightmareRunId || guard.status !== "active") return;
+                transaction.update(ref, {
+                    "modes.nightmareGuard.status": status,
+                    "modes.nightmareGuard.endedAt": Date.now(),
+                    "modes.nightmareGuard.expiresAt": 0
+                });
             });
         } catch (error) {
             console.warn("Could not update the Nightmare session guard.", error);
@@ -365,8 +370,10 @@ async function startNightmareCrossDeviceGuard() {
         }
         nightmareGuardUnsubscribe = ref.onSnapshot(snapshot => {
             const guard = snapshot.data()?.modes?.nightmareGuard;
-            if (guard && (guard.runId !== nightmareRunId || guard.status === "forfeit")) {
-                loseNightmareAfterTabSwitch("The Sharchive was opened while Nightmare was active.");
+            if (guard && guard.runId !== nightmareRunId) {
+                loseNightmareAfterTabSwitch("Another No Mercy run was started on your account.");
+            } else if (guard?.status === "forfeit") {
+                loseNightmareAfterTabSwitch("The Sharchive was opened during your run.");
             }
         }, error => console.warn("Nightmare session guard listener failed.", error));
         nightmareGuardHeartbeat = window.setInterval(async () => {
@@ -496,13 +503,26 @@ document.addEventListener("keydown", event => {
     }
 });
 
-function loseNightmareAfterTabSwitch(reason = "You left the tab") {
-    if (speciesMode.key !== "nightmare" || !nightmareEntryAccepted || gameCompleted) return;
+let nightmareSwitchDetectionReady = false;
+let nightmareFocusTimer = null;
+let nightmareForfeitReason = "";
+let nightmareRunOwner = null;
+
+function isNightmareSwitchDetectionActive() {
+    return nightmareSwitchDetectionReady && !gameCompleted;
+}
+
+function loseNightmareAfterTabSwitch(reason = "You left the game page.") {
+    if (!isNightmareSwitchDetectionActive()) return;
+    clearNightmareFocusTimer();
     if (nightmareTimer) window.clearTimeout(nightmareTimer);
+    nightmareForfeitReason = reason;
     gameCompleted = true;
     gameWon = false;
     attempts = 0;
-    recordNightmareCompletion(false, guesses.length);
+    if ((firebase.auth().currentUser?.uid || null) === nightmareRunOwner) {
+        recordNightmareCompletion(false, guesses.length);
+    }
     saveGameState();
     finishNightmareCrossDeviceGuard("forfeit");
     const input = document.getElementById("sharkGuess");
@@ -514,8 +534,29 @@ function loseNightmareAfterTabSwitch(reason = "You left the tab") {
     showLose();
 }
 
+function checkNightmareRunOwner(user) {
+    if (isNightmareSwitchDetectionActive() && (user?.uid || null) !== nightmareRunOwner) {
+        loseNightmareAfterTabSwitch("The signed-in account changed during your run.");
+    }
+}
+
 function handleNightmareVisibilityChange() {
-    if (document.visibilityState === "hidden") loseNightmareAfterTabSwitch();
+    if (document.visibilityState === "hidden") {
+        loseNightmareAfterTabSwitch("You switched tabs or moved the game into the background.");
+    }
+}
+
+function clearNightmareFocusTimer() {
+    window.clearTimeout(nightmareFocusTimer);
+    nightmareFocusTimer = null;
+}
+
+function handleNightmareWindowBlur() {
+    if (!isNightmareSwitchDetectionActive() || nightmareFocusTimer !== null) return;
+    nightmareFocusTimer = window.setTimeout(() => {
+        nightmareFocusTimer = null;
+        if (!document.hasFocus()) loseNightmareAfterTabSwitch("The game window lost focus.");
+    }, 1000);
 }
 
 function hidePreviousNightmareFeedback() {
@@ -662,6 +703,17 @@ let lastLoadedDate = today
 let categoryReveal = null
 if (speciesMode.key === "nightmare") {
     document.addEventListener("visibilitychange", handleNightmareVisibilityChange);
+    window.addEventListener("blur", handleNightmareWindowBlur);
+    window.addEventListener("focus", clearNightmareFocusTimer);
+    window.addEventListener("pagehide", () => loseNightmareAfterTabSwitch());
+    window.addEventListener("storage", event => {
+        if (event.storageArea === localStorage && event.key === "sharkdleSharchiveOpened" && event.newValue) {
+            loseNightmareAfterTabSwitch("The Sharchive was opened in this browser.");
+        }
+    });
+    document.getElementById("sharkGuess")?.addEventListener("paste", event => {
+        if (isNightmareSwitchDetectionActive()) event.preventDefault();
+    });
 }
 let dailyAuthReady = null
 if (typeof firebase !== "undefined" && firebase.auth) {
@@ -1274,6 +1326,9 @@ async function loadGameState() {
             attempts = Math.max(0, maxAttempts - guesses.length)
             gameCompleted = state.completed || false
             gameWon = state.won || false
+            nightmareForfeitReason = typeof state.nightmareForfeitReason === "string"
+                ? state.nightmareForfeitReason
+                : state.nightmareForfeited === true ? "A No Mercy rule ended this run." : "";
             categoryReveal = normalizeCategoryRevealState(state.categoryReveal)
             lastLoadedDate = today
         } else {
@@ -1366,6 +1421,7 @@ async function saveGameState() {
     }
 
     // Save to localStorage
+    if (nightmareForfeitReason) state.nightmareForfeitReason = nightmareForfeitReason;
     localStorage.setItem(dailyStorageKey, JSON.stringify(state))
 
     if (speciesMode.key === "nightmare") return;
@@ -1404,7 +1460,13 @@ async function initializeGame() {
         saveGameState();
     }
 
-    if (speciesMode.key === "nightmare" && !gameCompleted) void startNightmareCrossDeviceGuard();
+    if (speciesMode.key === "nightmare" && !gameCompleted) {
+        nightmareRunOwner = firebase.auth().currentUser?.uid || null;
+        nightmareSwitchDetectionReady = true;
+        nightmareOwnerUnsubscribe = firebase.auth().onAuthStateChanged(checkNightmareRunOwner);
+        localStorage.setItem("sharkdleNoMercyStarted", nightmareRunId + ":" + Date.now());
+        void startNightmareCrossDeviceGuard();
+    }
 
     // Set attempts display if game not completed
     if (!gameCompleted) {
@@ -1450,6 +1512,9 @@ async function initializeGame() {
         updateNightmareDossier();
         if (gameCompleted) recordNightmareCompletion(gameWon, guesses.length);
         if (!gameCompleted) {
+            handleNightmareVisibilityChange();
+            if (gameCompleted) return;
+            if (!document.hasFocus()) handleNightmareWindowBlur();
             if (!localStorage.getItem(getNightmareTimerKey())) startNightmareTimer();
             else updateNightmareTimer();
         }
@@ -1653,6 +1718,7 @@ function scheduleMysteryProfileReveal() {
 
 function makeGuess(){
 
+checkNightmareRunOwner(firebase.auth().currentUser);
 if (gameCompleted) return
 if (speciesMode.key === "nightmare" && getNightmareTimerRemaining() <= 0) {
     voidNightmareGuess();
@@ -2103,13 +2169,15 @@ const win = document.getElementById("win-screen")
 
 const failureCount = getNightmareStats().failures;
 const insult = NIGHTMARE_INSULTS[Math.min(Math.floor(Math.log2(Math.max(1, failureCount))), NIGHTMARE_INSULTS.length - 1)];
-let headerText = speciesMode.key === "nightmare" ? "YOU RAN OUT OF MERCY." : alreadyCompleted ? `✗ You could not discover today's Daily ${speciesMode.animalTitle}` : "😢 You Lost";
+const headerText = nightmareForfeitReason ? "RUN FORFEITED" : "YOU RAN OUT OF MERCY.";
 
 win.innerHTML = `
 <button onclick="document.getElementById('win-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
 <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">${headerText}</h2>
+${nightmareForfeitReason ? '<p class="nightmare-forfeit-reason"></p>' : ""}
 <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${targetShark.name}</b></p>
 ${speciesMode.key === "nightmare" ? `<p class="nightmare-insult">${insult}<br><small>Failure #${failureCount} · your normal streak is safe.</small></p>` : ""}
+${nightmareForfeitReason ? '<img class="nightmare-forfeit-image" src="NoMercy/no-sharchive.png" width="500" height="500" alt="Cheating? No Sharchive for you.">' : ""}
 <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
 ${speciesMode.key === "nightmare" ? "" : '<div style="margin: 20px 0; padding: 12px; background: rgba(255,0,0,0.1); border-radius: 6px; font-size: 14px; text-align: center; color: #ff4444; font-weight: 600;">Next puzzle: <span id="win-countdown">--:--:--</span></div>'}
 ${getDailyVariantSwitcherHtml()}
@@ -2122,6 +2190,9 @@ ${getDailyVariantSwitcherHtml()}
 
 win.style.display="block"
 if (speciesMode.key !== "nightmare") appendSharchiveReviewButton(win)
+if (nightmareForfeitReason) {
+    win.querySelector(".nightmare-forfeit-reason").textContent = nightmareForfeitReason;
+}
 win.classList.add("lose")
 win.classList.remove("win")
 }

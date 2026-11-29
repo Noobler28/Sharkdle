@@ -9,6 +9,81 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>Sharkdle - Shark Wordle</title>
+<!-- Keep the page readable if an external stylesheet request fails. -->
+<style id="home-css-fallback">
+.hidden { display: none !important; }
+:where(html:not([data-home-css-ready]) body.home-v3-page) { margin: 0; background: #061b29; color: #eaf9ff; font: 16px/1.6 system-ui, sans-serif; }
+:where(html:not([data-home-css-ready]) body.home-v3-page a) { color: #9be7e9; }
+:where(html:not([data-home-css-ready]) .home-v3-shell) { max-width: 1180px; margin: auto; padding: 24px; }
+:where(html:not([data-home-css-ready]) .home-v3-shell img) { max-width: 100%; height: auto; }
+:where(html:not([data-home-css-ready]) .home-v3-nav, html:not([data-home-css-ready]) .home-v3-hero-actions) { display: flex; flex-wrap: wrap; gap: 12px; }
+:where(html:not([data-home-css-ready]) .home-v3-center, html:not([data-home-css-ready]) .home-v3-right, html:not([data-home-css-ready]) .home-v3-about-links, html:not([data-home-css-ready]) .home-v3-fact) { margin-block: 24px; }
+:where(html:not([data-home-css-ready]) .home-v3-mode-card, html:not([data-home-css-ready]) .home-v3-quick-link) { display: block; padding: 12px; }
+html:not([data-home-css-ready]) #cursor-shark,
+html:not([data-home-css-ready]) #home-loading-screen,
+html:not([data-home-css-ready]) .ocean-ambient,
+html:not([data-home-css-ready]) .halloween-web-layer,
+html:not([data-home-css-ready]) .home-v3-bubbles,
+html:not([data-home-css-ready]) .home-v3-shark-bg,
+html:not([data-home-css-ready]) .home-v3-shark-fg { display: none !important; }
+</style>
+<script id="home-css-recovery">
+(() => {
+    const states = new WeakMap();
+    function isLocalStylesheet(link) {
+        return link?.tagName === "LINK" && link.relList.contains("stylesheet") &&
+            new URL(link.href, document.baseURI).origin === location.origin;
+    }
+    function stateFor(link) {
+        if (!states.has(link)) states.set(link, { original: link.href, attempts: 0, watchdog: null, retry: null });
+        return states.get(link);
+    }
+    function loaded(link) {
+        const state = stateFor(link);
+        clearTimeout(state.watchdog);
+        clearTimeout(state.retry);
+        state.watchdog = state.retry = null;
+        if (link.id === "home-main-stylesheet") document.documentElement.setAttribute("data-home-css-ready", "");
+    }
+    function watch(link) {
+        if (link.sheet) return loaded(link);
+        if (link.media && !matchMedia(link.media).matches) return;
+        const state = stateFor(link);
+        clearTimeout(state.watchdog);
+        if (state.attempts < 2) state.watchdog = setTimeout(() => retry(link), 15000);
+    }
+    function retry(link) {
+        if (link.sheet) return loaded(link);
+        const state = stateFor(link);
+        clearTimeout(state.watchdog);
+        if (state.retry !== null || state.attempts >= 2) return;
+        state.retry = setTimeout(() => {
+            state.retry = null;
+            if (link.sheet) return loaded(link);
+            const url = new URL(state.original, document.baseURI);
+            url.searchParams.set("css_retry", `${Date.now()}-${++state.attempts}`);
+            // Reuse the link so seasonal and mobile overrides keep their cascade order.
+            link.href = url.href;
+            watch(link);
+        }, state.attempts === 0 ? 300 : 1200);
+    }
+    document.addEventListener("error", event => {
+        if (isLocalStylesheet(event.target)) retry(event.target);
+    }, true);
+    document.addEventListener("load", event => {
+        if (isLocalStylesheet(event.target)) loaded(event.target);
+    }, true);
+    function checkStylesheets() {
+        document.querySelectorAll('link[rel~="stylesheet"]').forEach(link => {
+            if (isLocalStylesheet(link)) watch(link);
+        });
+    }
+    document.addEventListener("DOMContentLoaded", checkStylesheets, { once: true });
+    window.addEventListener("pageshow", checkStylesheets);
+})();
+</script>
+<link rel="canonical" href="https://sharkdle.online/">
+<link rel="stylesheet" href="site-content.css?v=20261127-home-guides">
 
 <meta name="description"
 content="Play Sharkdle, the daily shark guessing game. Guess shark species from classifications and test your shark knowledge in this educational game." />
@@ -27,11 +102,14 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 <meta name="twitter:image" content="https://sharkdle.online/images/favicon.png">
 
 <!-- Google AdSense -->
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3102690500649259" crossorigin="anonymous"></script>
+<!-- Request non-personalised ads before the asynchronous AdSense loader runs. -->
+<script>(window.adsbygoogle = window.adsbygoogle || []).requestNonPersonalizedAds = 1;</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3102690500649259" crossorigin="anonymous" data-privacy-treatments="disablePersonalization"></script>
 
-<link rel="stylesheet" href="style.css?v=20261121-seasonal-crate-animation">
+<link id="home-main-stylesheet" rel="stylesheet" href="style.css?v=20261121-seasonal-crate-animation">
 <link rel="stylesheet" href="nightmare-home.css">
 <link rel="stylesheet" href="christmas-event.css?v=20261120-advent-final">
+<link rel="stylesheet" href="newyears-event.css?v=20261122-story-event">
 
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -116,6 +194,7 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 </head>
 
 <body class="home-page home-v3-page">
+<noscript><style>#home-loading-screen,#cursor-shark{display:none!important}</style><p class="home-learning">The games need JavaScript. You can read the <a href="Learn/index.html">playing guides</a>, <a href="about.html">about page</a> and <a href="contact.html">support information</a> without it.</p></noscript>
 
 <img id="cursor-shark" src="images/shark-cursor.png" alt="" aria-hidden="true">
 
@@ -266,6 +345,10 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
                 <img src="images/ThanksGivingEvent/Icon.png" class="thanksgiving-hero-icon" alt="">
                 <span class="thanksgiving-hero-label">Thanksgiving Event</span>
             </button>
+            <button id="newyear-hero-button" type="button" class="thanksgiving-hero-icon-button newyear-hero-button" onclick="openNewYearsEventModal()" aria-label="Open New Year's event" hidden>
+                <img src="images/NewYears/Gretel.png" class="newyear-hero-icon" alt="">
+                <span class="thanksgiving-hero-label">New Year's Event</span>
+            </button>
             <div class="home-v3-hero-copy">
                 <p class="home-v3-eyebrow">The ultimate shark guessing game</p>
                 <h1>Welcome to <span>Sharkdle</span></h1>
@@ -360,7 +443,16 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
             </div>
         </section>
         </section>
+<section class="home-learning" aria-labelledby="home-learning-heading">
+    <div class="home-learning-copy">
+        <span class="home-learning-label">New to Sharkdle?</span>
+        <h2 id="home-learning-heading">Make your next guess count.</h2>
+        <p>Use classification, size, depth and discovery-year clues to narrow down the mystery species. Our guides help you turn each result into a better guess.</p>
+    </div>
+    <nav class="home-learning-links" aria-label="Learn to play"><a href="Learn/beginner-guide.html">Getting started</a><a href="Learn/worked-guessing-examples.html">Worked guessing examples</a><a href="Learn/index.html">Explore all guides</a></nav>
+</section>
 <footer class="home-footer">
+<nav class="site-info-nav" aria-label="Site information"><a href="Learn/index.html">Playing guides</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="sources.html">Data &amp; references</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav>
 
 
 <p class="home-footer-made">Made with <span class="home-footer-heart">&hearts;</span> by the Sharkdle Team - thanks for playing!</p>
@@ -702,16 +794,6 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
                     <div id="rewards-redeem-message" class="rewards-redeem-message"></div>
                 </div>
             </details>
-        </section>
-        <section class="sharkdle-ad-slot" aria-label="Advertisement" style="max-width: 728px; min-height: 90px; margin: 24px auto; text-align: center;">
-            <!-- Sharkdle – Responsive Display -->
-            <ins class="adsbygoogle"
-                style="display:block"
-                data-ad-client="ca-pub-3102690500649259"
-                data-ad-slot="6673496116"
-                data-ad-format="auto"
-                data-full-width-responsive="true"></ins>
-            <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
         </section>
     </div>
 </div>
@@ -1474,6 +1556,14 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 </section>
 
 <section class="picker-section admin-abuse-section">
+<h3>New Year Event</h3>
+<div class="admin-abuse-row">
+<button id="admin-newyears-visibility" type="button" data-dev-tool class="admin-abuse-btn" onclick="SharkdleNewYears.toggleVisibility()">Show for Everyone</button>
+</div>
+<div id="admin-newyears-status" class="admin-abuse-status" role="status">Event hidden from everyone.</div>
+</section>
+
+<section class="picker-section admin-abuse-section">
 <h3>Seasonal Layout</h3>
 <div class="admin-abuse-row">
 <button class="admin-abuse-btn" type="button" onclick="toggleHalloweenWebEditor(true)">Edit Decorations</button>
@@ -1839,13 +1929,14 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 <link rel="stylesheet" href="fair-play.css?v=20261019">
 <script src="fair-play.js?v=20261019"></script>
 <script src="leaderboard-blacklist.js?v=20261106-admin-accounts"></script>
-<script src="script.js?v=20261121-developer-title"></script>
+<script src="script.js?v=20261127-no-mercy-rewards"></script>
 <script>
 window.addEventListener("sharkdle-home-data-ready", () => {
     window.setTimeout(() => document.getElementById("home-loading-screen")?.classList.add("hidden"), 450);
 }, { once: true });
 </script>
 <script src="thanksgiving-event.js?v=20261117-completion-reconcile"></script>
+<script src="newyears-event.js?v=20261122-story-event"></script>
 <script src="admin-accounts.js?v=20261106"></script>
 <script src="developer-tools.js?v=20261121-all-crates"></script>
 <script src="christmas-event.js?v=20261120-advent-final"></script>
@@ -1940,6 +2031,44 @@ if (window.location.search.includes('openModal=true')) {
                 <article><span class="thanksgiving-quest-icon">🏅</span><div><strong>Across the Reef</strong><small>Complete quests in 3 different games</small></div><b>+15 pts</b></article>
                 </div>
             </details>
+        </section>
+    </div>
+</div>
+
+<div id="newYearsEventModal" class="modal hidden newyears-event-modal" role="dialog" aria-modal="true" aria-labelledby="newyears-event-title" onclick="if(event.target===this) closeNewYearsEventModal()">
+    <div class="modal-content newyears-event-content">
+        <button type="button" class="modal-x-btn" onclick="closeNewYearsEventModal()" aria-label="Close New Year's event">×</button>
+        <div class="newyears-event-heading"><img class="newyears-gretel-art" src="images/NewYears/Gretel.png" alt="Gretel, a Greenland shark"><span>Sharkdle · New Year 2027</span><h2 id="newyears-event-title">Gretel and the Time Machine</h2><p id="newyear-event-status" role="status">Find all three parts to start the time machine.</p></div>
+        <section data-newyear-panel="part1" class="newyears-panel">
+            <p class="newyears-gretel-line">“Hi, the name's Gretel, the Greenland shark. I am building a time machine, but I seem to be missing three crucial parts. If you find and return them, I will make sure you are rewarded.”</p>
+            <div class="newyears-parts">
+                <article data-newyear-part="wonGame" data-description="15% chance after winning a game"><b>⚙️ Time Machine Part 1</b><small>15% chance after winning a game</small></article>
+                <article data-newyear-part="openedCrate" data-description="5% chance after opening any crate"><b>🔩 Time Machine Part 2</b><small>5% chance after opening any crate</small></article>
+                <article data-newyear-part="code" data-description="Redeem the code below"><b>✨ Time Machine Part 3</b><small>Redeem the code below</small></article>
+            </div>
+            <div class="newyears-code-row"><input id="newyear-code-input" type="text" maxlength="20" placeholder="Enter event code" autocomplete="off"><button type="button" onclick="redeemNewYearsEventCode()">Redeem code</button></div>
+            <p class="newyears-reward-note">Part 1 reward: 5 New Year's Crates and 300 Pearls</p>
+        </section>
+        <section data-newyear-panel="part2" class="newyears-panel" hidden>
+            <p class="newyears-gretel-line">“Finally... it's working. I can't go through, though. I am but a shark after all, so I need your help again.”</p>
+            <p class="newyears-lore-reminder">Save these fragments for the future. Put the story together as each clue is found.</p>
+            <div class="newyears-quests">
+                <article data-newyear-quest="infiniteSharks"><b>1 · A generation ago</b><small></small><em></em></article>
+                <article data-newyear-quest="crates"><b>2 · Lost to time</b><small></small><em></em></article>
+                <article data-newyear-quest="dailyModes"><b>3 · A legendary treasure</b><small></small><em></em></article>
+                <article data-newyear-quest="wheel"><b>4 · Her search begins</b><small></small><em></em></article>
+                <article data-newyear-quest="pearls"><b>5 · Without a trace</b><small></small><em></em></article>
+                <article data-newyear-quest="infiniteRays"><b>6 · A clue from her mother</b><small></small><em></em></article>
+                <article data-newyear-quest="infiniteMixed"><b>7 · Beneath the ocean</b><small></small><em></em></article>
+                <article data-newyear-quest="species"><b>8 · The name in the words</b><small></small><em></em></article>
+            </div>
+            <form id="newyear-answer-form" class="newyears-answer-row hidden" onsubmit="solveNewYearsEvent(event)"><label for="newyear-answer-input">What is the name hidden in the clues?</label><input id="newyear-answer-input" type="text" maxlength="30" autocomplete="off" placeholder="Enter the name"><button type="submit">Answer</button></form>
+            <p class="newyears-reward-note">Part 2 reward: 5 New Year's Crates and 300 Pearls</p>
+        </section>
+        <section data-newyear-panel="part3" class="newyears-panel" hidden>
+            <p class="newyears-gretel-line">“You're back! Did you manage to uncover anything from the past?”</p>
+            <p>“That's my mother's name... I haven't heard that name in so many years. All this time I thought she had simply vanished. But you found what she left behind... There is something I've been keeping safe. I think it's time you saw it.”</p>
+            <div class="newyears-finale-reward"><strong>Your reward</strong><span>10 New Year's Crates · 400 Pearls · 10,000 XP · Exclusive Gretel badge · Greenland Shark profile picture · 3 wheel spins</span></div>
         </section>
     </div>
 </div>

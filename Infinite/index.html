@@ -11,18 +11,23 @@
 <title>Sharkdle - Infinite</title>
 
 <!-- Google AdSense: enables Auto ads formats configured for Sharkdle -->
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3102690500649259" crossorigin="anonymous"></script>
+<!-- Request non-personalised ads before the asynchronous AdSense loader runs. -->
+<script>(window.adsbygoogle = window.adsbygoogle || []).requestNonPersonalizedAds = 1;</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3102690500649259" crossorigin="anonymous" data-privacy-treatments="disablePersonalization"></script>
 
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="page-shell.css">
 <link rel="stylesheet" href="Infinite/infinite.css">
 <link rel="stylesheet" href="mode-rules.css?v=2">
+<link rel="stylesheet" href="newyears-event.css?v=20261122-story-event">
 
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Barlow:wght@400;500;600;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
 
 
-    <link rel="stylesheet" href="../mobile.css" media="(max-width: 820px)">
+    <link rel="stylesheet" href="mobile.css" media="(max-width: 820px)">
 <script src="achievement-corners.js?v=1"></script>
+<link rel="stylesheet" href="site-content.css?v=20261129-mode-footers">
+<link rel="canonical" href="https://sharkdle.online/Infinite/index.html">
 </head>
 
 
@@ -36,6 +41,7 @@
 <button class="home-btn" type="button" onclick="window.location.href='index.html'">Home</button>
 <button class="home-btn mode-rules-button" type="button" onclick="openModeRules()">Infinite Rules</button>
 </div>
+<button id="newyear-event-link" class="home-btn" type="button" onclick="window.location.href='index.html#new-years-event'" hidden>New Year Event</button>
 </div>
 </header>
 
@@ -50,7 +56,7 @@
             <li><span aria-hidden="true">🔎</span><span>Type a species name and choose it from the suggestions.</span></li>
             <li><span aria-hidden="true">📊</span><span>Each guess shows its Order, Family, Genus, Size, Depth, and Discovery Year. Mixed also shows whether your guess is a shark, ray, skate, or chimaera.</span></li>
             <li><span aria-hidden="true">🟢</span><span>A green clue is an exact match; an uncolored clue differs. The year arrow points toward the target’s discovery year. Hover over Order, Family, or Genus for its common name when available.</span></li>
-            <li><span aria-hidden="true">💡</span><span>If you are signed in and have enough pearls, you can reveal one undiscovered category per round for 25 pearls.</span></li>
+            <li><span aria-hidden="true">💡</span><span>Hints unlock after 4 guesses in Sharks and Rays or 6 in Mixed. Sign in to reveal one undiscovered category per round for 25 pearls.</span></li>
             <li><span aria-hidden="true">🏆</span><span>Wins can award XP and pearls. When signed in, wins and losses update your stats and streak. You can replay for another target at any time.</span></li>
         </ul>
         <button class="mode-rules-done" type="button" onclick="closeModeRules()">Back to the game</button>
@@ -80,7 +86,7 @@
 <strong id="category-reveal-result">Reveal one undiscovered category.</strong>
 <span id="category-reveal-balance">Checking pearls...</span>
 </div>
-<button id="category-reveal-btn" class="category-reveal-btn" type="button">Reveal Category - 25p</button>
+<button id="category-reveal-btn" class="category-reveal-btn" type="button" disabled>Hint Locked</button>
 </div>
 <a class="sharchive-help-link" href="Library/index.html" target="_blank" rel="noopener noreferrer">Need help? Visit the Sharchive!</a>
 </div>
@@ -130,15 +136,24 @@
 <script src="rays.js"></script>
 <script src="script.js?v=20261108-crate-drops"></script>
 <script src="thanksgiving-event.js?v=20261117-completion-reconcile"></script>
+<script src="newyears-event.js?v=20261122-story-event"></script>
 <script src="christmas-event.js?v=20261102-present-doors"></script>
 <script src="species-tracker.js"></script>
 <script src="fair-play.js?v=20261019"></script>
 <script src="Achievements/achievements.js"></script>
 <script src="wiki-species-titles.js?v=1"></script>
-<script src="Infinite/infinite.js?v=20261121-mixed-type-labels"></script>
+<script src="Infinite/infinite.js?v=20261129-hint-unlocks"></script>
 <script src="mode-rules.js?v=1"></script>
 
 <script src="global-broadcast.js"></script>
+<nav class="site-info-nav" aria-label="Site information">
+    <a href="Learn/index.html">Playing guides</a>
+    <a href="about.html">About</a>
+    <a href="contact.html">Contact</a>
+    <a href="sources.html">Data &amp; references</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="terms.html">Terms</a>
+</nav>
 </body>
 
 </html>

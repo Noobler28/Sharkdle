@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://sharkdle.online/</loc>
-  </url>
-  <url>
-    <loc>https://sharkdle.online/wiki.html</loc>
-  </url>
+  <url><loc>https://sharkdle.online/</loc></url>
+  <url><loc>https://sharkdle.online/Daily/index.html</loc></url>
+  <url><loc>https://sharkdle.online/Infinite/index.html</loc></url>
+  <url><loc>https://sharkdle.online/Practice/index.html</loc></url>
+  <url><loc>https://sharkdle.online/NoMercy/index.html</loc></url>
+  <url><loc>https://sharkdle.online/Library/index.html</loc></url>
+  <url><loc>https://sharkdle.online/Updates/index.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/beginner-guide.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/how-guessing-works.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/guessing-strategy.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/worked-guessing-examples.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/identical-species-clues.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/taxonomy-clues.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/species-size-depth.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/species-pools.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/sharchive.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/daily-mode.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/practice-mode.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/player-faq.html</loc></url>
+  <url><loc>https://sharkdle.online/Learn/index.html</loc></url>
+  <url><loc>https://sharkdle.online/about.html</loc></url>
+  <url><loc>https://sharkdle.online/contact.html</loc></url>
+  <url><loc>https://sharkdle.online/sources.html</loc></url>
+  <url><loc>https://sharkdle.online/privacy.html</loc></url>
+  <url><loc>https://sharkdle.online/terms.html</loc></url>
 </urlset>
