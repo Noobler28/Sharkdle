@@ -291,6 +291,8 @@
         const card = document.getElementById("home-community-boss-event");
         if (!card) return;
         const part = activePart();
+        card.hidden = part !== 2 && isStethacanthusRetired();
+        if (card.hidden) return;
         card.querySelector(".home-boss-kicker").textContent = `Christmas · Part ${part}${previewing() ? " · Preview" : ""}`;
         card.querySelector(".home-boss-heading strong").textContent = part === 2 ? "Santa Jaws' calendar" : "Protect Stethacanthus";
         card.querySelector(".home-boss-heading img").src = part === 2 ? "images/christmasEvent/SantaJaws.png" : "images/christmasEvent/StevenStethecanthus.png";

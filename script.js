@@ -2026,7 +2026,7 @@ const COMMUNITY_BOSS_EVENTS = [
         title: "Protect Stethacanthus",
         targetWins: 500,
         startMs: new Date("2026-11-02T00:00:00Z").getTime(),
-        endMs: new Date("2026-11-30T00:00:00Z").getTime(),
+        endMs: new Date("2026-11-29T00:00:00Z").getTime(),
         crateId: "christmas",
         rewardBadgeId: "frost-anvil",
         rewardBadgeName: "Frost Anvil",
@@ -4391,6 +4391,10 @@ function isCommunityBossExpired(nowMs = Date.now()) {
     return nowMs >= COMMUNITY_BOSS_EVENT.endMs;
 }
 
+function isStethacanthusRetired() {
+    return COMMUNITY_BOSS_EVENT.id === "christmas-stethacanthus-2026" && isCommunityBossExpired();
+}
+
 function isCommunityBossComplete(wins = getCommunityBossWins()) {
     return wins >= COMMUNITY_BOSS_EVENT.targetWins;
 }
@@ -4838,6 +4842,7 @@ function renderCommunityBossEventModal() {
 }
 
 function openCommunityBossEventModal() {
+    if (isStethacanthusRetired() && window.SharkdleChristmas?.activePart() !== 2) return;
     ensureCommunityBossStyles();
     const modal = ensureCommunityBossEventModal();
     renderCommunityBossEventModal();
@@ -5252,7 +5257,7 @@ function ensureCommunityBossStyles() {
 
 function renderCommunityBossPanel() {
     const homeCopy = document.getElementById("home-community-boss-copy");
-    if (homeCopy) {
+    if (homeCopy && !isStethacanthusRetired()) {
         const wins = getCommunityBossWins();
         homeCopy.textContent = isCommunityBossComplete(wins)
             ? "Stethacanthus is protected! Keep winning to unlock more community rewards."
@@ -5274,6 +5279,7 @@ function renderCommunityBossPanel() {
 }
 
 function setupCommunityBossEventListener() {
+    if (isStethacanthusRetired()) return;
     const start = () => {
         const eventRef = getCommunityBossDocRef();
         if (!eventRef || communityBossUnsubscribe) return;
@@ -5390,8 +5396,8 @@ async function contributeCommunityBossWin(mode = "infinite", options = {}) {
     }
 }
 
-async function claimParticipatingCommunityBossRewards() {
-    if (communityBossClaimInProgress) return;
+async function claimParticipatingCommunityBossRewards({ retirement = false } = {}) {
+    if (!currentUser || communityBossClaimInProgress || (isStethacanthusRetired() && !retirement)) return;
     const uid = currentUser.uid;
     const eventRef = getCommunityBossDocRef();
     const userRef = db.collection("userStats").doc(uid);
@@ -5399,10 +5405,14 @@ async function claimParticipatingCommunityBossRewards() {
     communityBossClaimInProgress = true;
     renderCommunityBossPanel();
     try {
+        if (retirement) {
+            const personal = await personalRef.get({ source: "server" });
+            if ((Number(personal.data()?.wins) || 0) < 1 || currentUser?.uid !== uid) return;
+        }
         // The leaderboard is finalized when claiming after the event deadline.
         // Firestore breaks equal win totals by document ID, keeping the winner consistent.
         const finalEvent = await eventRef.get({ source: "server" });
-        const finalRanking = isCommunityBossExpired();
+        const finalRanking = isCommunityBossExpired() && isCommunityBossComplete(Number(finalEvent.data()?.wins) || 0);
         const leaders = finalRanking ? await eventRef.collection("contributors").orderBy("wins", "desc").limit(1).get({ source: "server" }) : null;
         const championUid = leaders?.docs[0]?.id || null;
         const localProfile = getCurrentProfileData();
@@ -5411,20 +5421,36 @@ async function claimParticipatingCommunityBossRewards() {
             const personalSnap = await transaction.get(personalRef);
             const profileSnap = await transaction.get(userRef);
             if ((Number(personalSnap.data()?.wins) || 0) < 1) return { reason: "Contribute one Daily or Infinite win to qualify for rewards." };
+            if (retirement && profileSnap.data()?.stethacanthus2026SettledAt) return null;
             const wins = Math.max(0, Number(eventSnap.data()?.wins) || 0);
             const profile = mergeProfilesSafely(localProfile, profileSnap.data() || {}, { preferRemote: true });
             const existing = profileSnap.data()?.communityBossRewards?.[COMMUNITY_BOSS_EVENT.id] || {};
-            const claimed = new Set(existing.claimedRewardIds || []);
+            const claimed = new Set([
+                ...(Array.isArray(existing.claimedRewardIds) ? existing.claimedRewardIds.map(String) : []),
+                ...Object.keys(existing.claims || {}),
+                ...(existing.rewardId ? [String(existing.rewardId)] : [])
+            ]);
             const rewards = getUnlockedCommunityBossRewards(wins);
             if (isCommunityBossComplete(wins) && championUid === uid) rewards.push(getCommunityBossChampionReward());
             const pending = rewards.filter(reward => !claimed.has(reward.id));
-            if (!pending.length) return { reason: `No new rewards yet. Milestones unlock at ${COMMUNITY_BOSS_EVENT.rewards.map(reward => reward.goal).join(", ")} global wins.` };
+            if (!pending.length) {
+                if (retirement) {
+                    transaction.set(userRef, { stethacanthus2026SettledAt: Date.now() }, { merge: true });
+                    return { settled: true };
+                }
+                return { reason: `No new rewards yet. Milestones unlock at ${COMMUNITY_BOSS_EVENT.rewards.map(reward => reward.goal).join(", ")} global wins.` };
+            }
             const now = Date.now();
             const inventory = getCrateInventory(profileSnap.exists ? profileSnap.data() : profile);
             const claims = { ...(existing.claims || {}) };
             const crates = { ...(existing.crates || {}) };
             // Credit any rewards already paid under the earlier rank-based event too.
-            const previousCrates = Number(crates.christmas ?? (existing.crateId === "christmas" ? existing.crateCount : 0)) || 0;
+            const previousCrates = Math.max(
+                Number(crates.christmas) || 0,
+                existing.crateId === "christmas" ? Number(existing.crateCount) || 0 : 0,
+                getCommunityBossRewardTiers().filter(reward => claimed.has(reward.id))
+                    .reduce((sum, reward) => sum + reward.crateCount, 0)
+            );
             const legacyChampionXp = pending.some(reward => reward.id === "champion-bonus-500") && claimed.has("champion-bonus")
                 ? Number(existing.claims?.["champion-bonus"]?.xp) || COMMUNITY_BOSS_EVENT.championBonusXp
                 : 0;
@@ -5441,7 +5467,9 @@ async function claimParticipatingCommunityBossRewards() {
             if (crateCount) markCrateInventoryChanged(profile, now);
             profile.totalXP = (Number(profile.totalXP) || 0) + xp;
             applySharkPassXpGain(profile, xp);
-            if (pending.some(reward => reward.badge !== false)) {
+            const newBadge = pending.some(reward => reward.badge !== false)
+                && !getUnlockedBadgeIds(profile).includes(COMMUNITY_BOSS_EVENT.rewardBadgeId);
+            if (newBadge) {
                 profile.unlockedBadges = [...new Set([...getUnlockedBadgeIds(profile), COMMUNITY_BOSS_EVENT.rewardBadgeId])];
             }
             profile.communityBossRewards = { ...(profile.communityBossRewards || {}), [COMMUNITY_BOSS_EVENT.id]: {
@@ -5449,26 +5477,47 @@ async function claimParticipatingCommunityBossRewards() {
                 claimedRewardIds: [...claimed], claims, crates, xp: (Number(existing.xp) || 0) + xp
             } };
             profile.lastUpdated = now;
+            if (retirement) profile.stethacanthus2026SettledAt = now;
             transaction.set(userRef, {
                 totalXP: profile.totalXP, ...getSharkPassSyncPayload(profile),
                 crateInventory: profile.crateInventory, crateInventoryUpdatedAt: getCrateInventoryUpdatedAt(profile),
-                unlockedBadges: getUnlockedBadgeIds(profile), communityBossRewards: profile.communityBossRewards, lastUpdated: now
+                unlockedBadges: getUnlockedBadgeIds(profile), communityBossRewards: profile.communityBossRewards, lastUpdated: now,
+                ...(retirement ? { stethacanthus2026SettledAt: now } : {})
             }, { merge: true });
-            return { profile, xp, crateCount };
+            return { profile, xp, crateCount, newBadge };
         });
         if (currentUser?.uid !== uid) return;
-        if (!result?.profile) {
-            showNotification(result?.reason || "No new rewards available.", "info", 3600);
+        if (result?.profile) {
+            saveUserProfileLocally(result.profile, { skipRemoteSync: true });
+            updateProfileDisplay(result.profile);
+            updateProfileBadgeUI();
+            renderCratesButton();
+        } else if (!result?.settled) {
+            if (!retirement) showNotification(result?.reason || "No new rewards available.", "info", 3600);
             return;
         }
-        saveUserProfileLocally(result.profile, { skipRemoteSync: true });
-        updateProfileDisplay(result.profile);
-        updateProfileBadgeUI();
-        renderCratesButton();
-        showNotification(`Claimed ${result.crateCount} Christmas Crates and ${result.xp.toLocaleString()} XP!`, "success", 5000);
+        if (retirement) {
+            const popup = document.getElementById("stethacanthus-rewards-popup");
+            const hasRewards = Boolean(result.crateCount || result.xp || result.newBadge);
+            popup.querySelector("[data-reward-status]").textContent = hasRewards
+                ? "You still have rewards from Steven to claim."
+                : "You have claimed all rewards from this event, feel free to close this window.";
+            const summary = popup.querySelector("[data-reward-summary]");
+            summary.hidden = !hasRewards;
+            summary.textContent = [
+                result.crateCount ? formatCommunityBossCrateReward({ crateId: "christmas", crateCount: result.crateCount }) : "",
+                result.xp ? `${result.xp.toLocaleString()} XP` : "",
+                result.newBadge ? "Frost Anvil badge" : ""
+            ].filter(Boolean).join(" · ");
+            popup.querySelector("[data-reward-credit]").hidden = !hasRewards;
+            popup.querySelector('button[value="claim"]').hidden = !hasRewards;
+            popup.showModal();
+        } else {
+            showNotification(`Claimed ${result.crateCount} Christmas Crates and ${result.xp.toLocaleString()} XP!`, "success", 5000);
+        }
     } catch (error) {
         console.warn("Community reward claim failed:", error);
-        if (currentUser?.uid === uid) showNotification("Rewards could not be saved. Please try again.", "error", 3600);
+        if (!retirement && currentUser?.uid === uid) showNotification("Rewards could not be saved. Please try again.", "error", 3600);
     } finally {
         communityBossClaimInProgress = false;
         renderCommunityBossPanel();
@@ -8790,7 +8839,11 @@ function setupAuthStateListener() {
         unsubscribeFriendNetworkListener();
         unsubscribeAdminCompensationNoticeListener();
         if (user && db) {
-            ensureAuthUserProfile(user).catch(error => console.warn("Auth profile setup failed:", error));
+            ensureAuthUserProfile(user).then(() => {
+                if (currentUser?.uid === user.uid && isStethacanthusRetired() && document.getElementById("stethacanthus-rewards-popup")) {
+                    return claimParticipatingCommunityBossRewards({ retirement: true });
+                }
+            }).catch(error => console.warn("Auth profile setup failed:", error));
             setupFriendNetworkListener();
             setupAdminCompensationNoticeListener();
         }

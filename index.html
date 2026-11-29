@@ -106,7 +106,7 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 <script>(window.adsbygoogle = window.adsbygoogle || []).requestNonPersonalizedAds = 1;</script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3102690500649259" crossorigin="anonymous" data-privacy-treatments="disablePersonalization"></script>
 
-<link id="home-main-stylesheet" rel="stylesheet" href="style.css?v=20261121-seasonal-crate-animation">
+<link id="home-main-stylesheet" rel="stylesheet" href="style.css?v=20261129-retire-stethacanthus">
 <link rel="stylesheet" href="nightmare-home.css">
 <link rel="stylesheet" href="christmas-event.css?v=20261120-advent-final">
 <link rel="stylesheet" href="newyears-event.css?v=20261122-story-event">
@@ -547,7 +547,7 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
             </div>
         </div>
 
-        <section id="home-community-boss-event" class="home-v3-event" role="button" tabindex="0" onclick="openCommunityBossEventModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCommunityBossEventModal();}">
+        <section id="home-community-boss-event" class="home-v3-event" role="button" tabindex="0" hidden onclick="openCommunityBossEventModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCommunityBossEventModal();}">
             <span class="home-boss-kicker">Christmas · Part 1</span>
             <div class="home-boss-heading">
                 <strong>Protect Stethacanthus</strong>
@@ -1929,7 +1929,19 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 <link rel="stylesheet" href="fair-play.css?v=20261019">
 <script src="fair-play.js?v=20261019"></script>
 <script src="leaderboard-blacklist.js?v=20261106-admin-accounts"></script>
-<script src="script.js?v=20261127-no-mercy-rewards"></script>
+<dialog id="stethacanthus-rewards-popup" aria-labelledby="stethacanthus-rewards-title" aria-describedby="stethacanthus-rewards-copy">
+    <h2 id="stethacanthus-rewards-title">Claim your rewards</h2>
+    <p id="stethacanthus-rewards-copy">Steven swims away protected at last. Remember to save love for our extinct friends too!</p>
+    <p data-reward-status></p>
+    <p data-reward-summary></p>
+    <p data-reward-credit>These rewards have been added to your account.</p>
+    <form method="dialog">
+        <button type="submit" value="close">Close</button>
+        <button type="submit" value="claim" autofocus>Claim</button>
+    </form>
+</dialog>
+
+<script src="script.js?v=20261129-retire-stethacanthus"></script>
 <script>
 window.addEventListener("sharkdle-home-data-ready", () => {
     window.setTimeout(() => document.getElementById("home-loading-screen")?.classList.add("hidden"), 450);
@@ -1939,7 +1951,7 @@ window.addEventListener("sharkdle-home-data-ready", () => {
 <script src="newyears-event.js?v=20261122-story-event"></script>
 <script src="admin-accounts.js?v=20261106"></script>
 <script src="developer-tools.js?v=20261121-all-crates"></script>
-<script src="christmas-event.js?v=20261120-advent-final"></script>
+<script src="christmas-event.js?v=20261129-retire-stethacanthus"></script>
 <script src="global-broadcast.js"></script>
 <script>
 function openDevModal() {

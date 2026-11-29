@@ -224,6 +224,11 @@ service cloud.firestore {
       return eventId == "summer-megaladon-2026" ? 2 : 1;
     }
 
+    function communityBossAcceptsContributions(eventId) {
+      return isCommunityBossEvent(eventId)
+        && (eventId != "christmas-stethacanthus-2026" || request.time < timestamp.date(2026, 11, 29));
+    }
+
     function communityBossTargetWins(eventId) {
       // 500 remains the final reward milestone for Stethacanthus, but contributions
       // and contributor rankings can continue until the event closes.
@@ -331,6 +336,8 @@ service cloud.firestore {
         && (isDeveloper() || !isLeaderboardBlacklisted(userId)
           || !hasRngLeaderboardFields(request.resource.data.keys()));
       allow update: if isVerifiedUser() && (request.auth.uid == userId || isDeveloper())
+        && (!resource.data.keys().hasAny(["stethacanthus2026SettledAt"])
+          || request.resource.data.get("stethacanthus2026SettledAt", 0) == resource.data.stethacanthus2026SettledAt)
         && (isDeveloper() || !isLeaderboardBlacklisted(userId)
           || !hasRngLeaderboardFields(request.resource.data.diff(resource.data).affectedKeys()));
       allow delete: if isVerifiedUser() && (request.auth.uid == userId || isDeveloper());
@@ -573,7 +580,7 @@ service cloud.firestore {
     match /communityEvents/{eventId} {
       allow read: if true;
       allow create: if isVerifiedUser()
-        && isCommunityBossEvent(eventId)
+        && communityBossAcceptsContributions(eventId)
         && request.resource.data.keys().hasOnly([
           "wins",
           "updatedAt",
@@ -585,7 +592,7 @@ service cloud.firestore {
         && request.resource.data.lastContributionMode in ["daily", "infinite"];
 
       allow update: if isVerifiedUser()
-        && isCommunityBossEvent(eventId)
+        && communityBossAcceptsContributions(eventId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "wins",
           "updatedAt",
@@ -603,7 +610,7 @@ service cloud.firestore {
         allow read: if true;
 
         allow create: if isVerifiedUser()
-          && isCommunityBossEvent(eventId)
+          && communityBossAcceptsContributions(eventId)
           && request.auth.uid == userId
           && request.resource.data.keys().hasOnly([
             "uid",
@@ -619,7 +626,7 @@ service cloud.firestore {
           && request.resource.data.lastContributionMode in ["daily", "infinite"];
 
         allow update: if isVerifiedUser()
-          && isCommunityBossEvent(eventId)
+          && communityBossAcceptsContributions(eventId)
           && request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "wins",

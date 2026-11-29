@@ -21783,6 +21783,40 @@ body.home-v3-page #pearlShopModal .pearl-shop-modal-content::after {
 }
 
 /* Christmas sidebar card must retain its content height in the flex sidebar. */
+body.home-v3-page #home-community-boss-event[hidden] {
+    display: none;
+}
+
+#stethacanthus-rewards-popup {
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 32px));
+    padding: 24px;
+    border: 1px solid #3b615c;
+    border-radius: 12px;
+    background: #10262e;
+    color: #eaf5f2;
+}
+
+#stethacanthus-rewards-popup::backdrop { background: rgba(2, 10, 17, .78); }
+#stethacanthus-rewards-popup h2 { margin: 0 0 12px; }
+#stethacanthus-rewards-popup p { margin: 0 0 16px; }
+#stethacanthus-rewards-popup [data-reward-summary] { color: #b6e5d0; font-weight: 700; }
+#stethacanthus-rewards-popup form { display: flex; justify-content: flex-end; gap: 10px; }
+#stethacanthus-rewards-popup button {
+    padding: 8px 16px;
+    border: 1px solid #6c9a90;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+#stethacanthus-rewards-popup button[value="claim"] {
+    background: #b6e5d0;
+    color: #10262e;
+    font-weight: 700;
+}
+
 body.home-v3-page #home-community-boss-event {
     flex: 0 0 auto;
     min-width: 0;
