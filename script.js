@@ -5421,7 +5421,12 @@ async function claimParticipatingCommunityBossRewards({ retirement = false } = {
             const personalSnap = await transaction.get(personalRef);
             const profileSnap = await transaction.get(userRef);
             if ((Number(personalSnap.data()?.wins) || 0) < 1) return { reason: "Contribute one Daily or Infinite win to qualify for rewards." };
-            if (retirement && profileSnap.data()?.stethacanthus2026SettledAt) return null;
+            const retirementPopupReceipt = { stethacanthus2026CenteredPopupAt: Date.now() };
+            if (retirement && profileSnap.data()?.stethacanthus2026SettledAt) {
+                if (profileSnap.data().stethacanthus2026CenteredPopupAt) return null;
+                transaction.set(userRef, retirementPopupReceipt, { merge: true });
+                return { settled: true };
+            }
             const wins = Math.max(0, Number(eventSnap.data()?.wins) || 0);
             const profile = mergeProfilesSafely(localProfile, profileSnap.data() || {}, { preferRemote: true });
             const existing = profileSnap.data()?.communityBossRewards?.[COMMUNITY_BOSS_EVENT.id] || {};
@@ -5435,7 +5440,10 @@ async function claimParticipatingCommunityBossRewards({ retirement = false } = {
             const pending = rewards.filter(reward => !claimed.has(reward.id));
             if (!pending.length) {
                 if (retirement) {
-                    transaction.set(userRef, { stethacanthus2026SettledAt: Date.now() }, { merge: true });
+                    transaction.set(userRef, {
+                        stethacanthus2026SettledAt: Date.now(),
+                        ...retirementPopupReceipt
+                    }, { merge: true });
                     return { settled: true };
                 }
                 return { reason: `No new rewards yet. Milestones unlock at ${COMMUNITY_BOSS_EVENT.rewards.map(reward => reward.goal).join(", ")} global wins.` };
@@ -5482,7 +5490,7 @@ async function claimParticipatingCommunityBossRewards({ retirement = false } = {
                 totalXP: profile.totalXP, ...getSharkPassSyncPayload(profile),
                 crateInventory: profile.crateInventory, crateInventoryUpdatedAt: getCrateInventoryUpdatedAt(profile),
                 unlockedBadges: getUnlockedBadgeIds(profile), communityBossRewards: profile.communityBossRewards, lastUpdated: now,
-                ...(retirement ? { stethacanthus2026SettledAt: now } : {})
+                ...(retirement ? { stethacanthus2026SettledAt: now, ...retirementPopupReceipt } : {})
             }, { merge: true });
             return { profile, xp, crateCount, newBadge };
         });
