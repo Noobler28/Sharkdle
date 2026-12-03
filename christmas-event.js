@@ -101,21 +101,41 @@
         if (previewing()) { state.previewWon = true; rerender(); return; }
         const day = dayAt(), uid = currentUser.uid;
         if (!day) return;
-        const winRef = userRef(uid).collection("christmasCalendarWins").doc(String(day));
+        const profile = userRef(uid);
+        const wins = profile.collection("christmasCalendarWins");
+        const winRef = wins.doc(String(day));
         try {
-            const created = await db.runTransaction(async tx => {
+            const unlockedDay = await db.runTransaction(async tx => {
                 const config = await tx.get(configRef());
                 const win = await tx.get(winRef);
-                if (config.data()?.part !== 2 || win.exists || dayAt() !== day) return false;
-                tx.set(winRef, { uid, day, mode: mode === "daily" ? "daily" : "infinite", wonAt: firebase.firestore.FieldValue.serverTimestamp() });
-                return true;
+                if (config.data()?.part !== 2 || dayAt() !== day) return null;
+                const wonAt = firebase.firestore.FieldValue.serverTimestamp();
+                if (!win.exists) {
+                    tx.set(winRef, { uid, day, mode: mode === "daily" ? "daily" : "infinite", wonAt });
+                    return day;
+                }
+                if (mode !== "infinite" || day === 1) return null;
+                const catchupRef = profile.collection("christmasCalendarCatchups").doc(String(day));
+                if ((await tx.get(catchupRef)).exists) return null;
+                const pastWins = await Promise.all(Array.from({ length: day - 1 }, (_, index) =>
+                    tx.get(wins.doc(String(index + 1)))));
+                const missedIndex = pastWins.findIndex(snapshot => !snapshot.exists);
+                if (missedIndex === -1) return null;
+                const missedDay = missedIndex + 1;
+                tx.set(pastWins[missedIndex].ref, { uid, day: missedDay, mode, wonAt, catchupDay: day });
+                tx.set(catchupRef, { missedDay, wonAt });
+                return missedDay;
             });
             if (currentUser?.uid !== uid) return;
             await refresh();
-            if (created && state.wins.has(day) && !state.claims.has(day)) showNotification("Santa Jaws has a present for you! Open today's Christmas calendar gift.", "success", 4500);
+            if (unlockedDay && !state.claims.has(unlockedDay)) {
+                showNotification(unlockedDay === day
+                    ? "Santa Jaws has a present for you! Open today's Christmas calendar gift."
+                    : `Catch-up win! You can now open your December ${unlockedDay} gift.`, "success", 4500);
+            }
         } catch (error) {
             console.warn("Christmas calendar win could not save:", error);
-            if (currentUser?.uid === uid) showNotification("Your calendar win could not save. Reconnect and win again to unlock today's gift.", "error", 4500);
+            if (currentUser?.uid === uid) showNotification("Your calendar win could not save. Reconnect and win again to unlock a gift.", "error", 4500);
         }
     }
 
@@ -215,8 +235,10 @@
                 }
                 if (reward.profileTheme) next.unlockedCardThemes = [...new Set([...(Array.isArray(remote.unlockedCardThemes) ? remote.unlockedCardThemes : ["default"]), "advent-2026"])] ;
                 let completionBonus = false;
-                if (day === DAY_COUNT) {
-                    const otherClaimRefs = Array.from({ length: DAY_COUNT - 1 }, (_, index) => profileRef.collection("christmasCalendarClaims").doc(String(index + 1)));
+                const claims = profileRef.collection("christmasCalendarClaims");
+                if (day === DAY_COUNT || (await tx.get(claims.doc(String(DAY_COUNT)))).exists) {
+                    const otherClaimRefs = Array.from({ length: DAY_COUNT }, (_, index) => index + 1)
+                        .filter(otherDay => otherDay !== day).map(otherDay => claims.doc(String(otherDay)));
                     const otherClaims = await Promise.all(otherClaimRefs.map(ref => tx.get(ref)));
                     completionBonus = otherClaims.every(snapshot => snapshot.exists);
                     if (completionBonus) next.unlockedBadges = [...new Set([...(Array.isArray(remote.unlockedBadges) ? remote.unlockedBadges : ["starter"]), "advent-2026"])] ;
@@ -270,6 +292,7 @@
         return `<section class="winter-event christmas-calendar-event" aria-labelledby="community-boss-modal-title">
             <header class="christmas-calendar-hero"><div class="christmas-calendar-intro"><span class="winter-kicker">CHRISTMAS · PART 2</span><h2 id="community-boss-modal-title">Santa Jaws is here</h2><p>Win a game every day to open a gift from Santa Jaws.</p><strong id="christmas-countdown">${daysLeft()} ${daysLeft() === 1 ? "day" : "days"} until Christmas</strong></div><div class="santa-jaws-portrait"><img src="images/christmasEvent/SantaJaws.png" alt="Santa Jaws wearing a Santa hat"></div><span class="christmas-hero-snow christmas-hero-snow-one" aria-hidden="true">✦</span><span class="christmas-hero-snow christmas-hero-snow-two" aria-hidden="true">✧</span></header>
             <p class="christmas-calendar-status" role="status">${message}</p>
+            <p class="christmas-calendar-status"><strong>Catch up on 1 missed gift per UTC day.</strong> After unlocking today's gift, win another Infinite game to unlock your oldest missed gift.</p>
             <div class="christmas-calendar-heading"><div><span class="christmas-section-kicker">YOUR ADVENT CALENDAR</span><h3>December 1–31</h3></div><span>Win each day to unlock its listed gift.<br>Open every gift for the Advent badge.</span></div>
             <div class="christmas-calendar-grid" aria-label="Christmas advent calendar">${Array.from({ length: DAY_COUNT }, (_, i) => {
                 const number = i + 1, status = statusFor(number), ready = status === "ready", claimed = status === "opened";
@@ -278,7 +301,7 @@
                 return `<button class="christmas-calendar-day ${status}" type="button" data-calendar-day="${number}" aria-label="December ${ordinal(number)} gift, ${label}" ${ready && !state.busy ? "" : "disabled"}><b>${number}</b><span class="christmas-calendar-gift-icon" aria-hidden="true"></span><small>Dec ${ordinal(number)} gift</small><em>${label}</em></button>`;
             }).join("")}</div>
             <div id="christmas-present-reveal" class="christmas-present-reveal" hidden></div>
-            <p class="christmas-calendar-fine-print">Win on a gift's date (UTC) to unlock it. Unlocked gifts can be opened through December 31.</p>
+            <p class="christmas-calendar-fine-print">Open unlocked gifts through December 31.</p>
             <footer class="winter-footer"><div class="winter-primary-actions"><button type="button" onclick="navigate('Daily/index.html')">Play Daily</button><button type="button" onclick="navigate('Infinite/index.html')">Play Infinite ↗</button></div>${previewing() ? '<button type="button" class="christmas-test-win" onclick="SharkdleChristmas.testWin()">Simulate a win for this preview day</button>' : ""}</footer>
         </section>`;
     }

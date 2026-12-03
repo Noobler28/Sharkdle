@@ -354,20 +354,54 @@ service cloud.firestore {
         allow update, delete: if isDeveloper();
       }
 
-      // One calendar win receipt per UTC day; clients cannot rewrite past receipts.
+      function calendarCatchupDayIsToday(day) {
+        return day is int && day >= 2 && day <= 31
+          && request.time >= timestamp.date(2026, 12, day)
+          && request.time < timestamp.date(2026, 12, day) + duration.value(1, 'd');
+      }
+
+      function validCalendarCatchupWin(userId, win) {
+        let currentDayId = string(win.catchupDay);
+        let catchup = /databases/$(database)/documents/userStats/$(userId)/christmasCalendarCatchups/$(currentDayId);
+        return win.mode == 'infinite'
+          && calendarCatchupDayIsToday(win.catchupDay)
+          && win.day < win.catchupDay
+          && exists(/databases/$(database)/documents/userStats/$(userId)/christmasCalendarWins/$(currentDayId))
+          && !exists(catchup)
+          && getAfter(catchup).data.missedDay == win.day;
+      }
+
+      function catchupMatchesNewWin(userId, dayId, missedDay) {
+        let missedDayId = string(missedDay);
+        let win = getAfter(/databases/$(database)/documents/userStats/$(userId)/christmasCalendarWins/$(missedDayId)).data;
+        return win.wonAt == request.time && string(win.catchupDay) == dayId;
+      }
+
+      // One win receipt per gift, with one extra Infinite win per UTC day for catch-up.
       match /christmasCalendarWins/{dayId} {
         allow read: if isVerifiedUser() && request.auth.uid == userId;
         allow create: if isVerifiedUser() && request.auth.uid == userId
-          && request.resource.data.keys().hasOnly(['uid', 'day', 'mode', 'wonAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'day', 'mode', 'wonAt', 'catchupDay'])
           && request.resource.data.uid == userId
           && request.resource.data.day is int
           && request.resource.data.day >= 1 && request.resource.data.day <= 31
           && dayId == string(request.resource.data.day)
           && request.resource.data.mode in ['daily', 'infinite']
           && request.resource.data.wonAt == request.time
-          && request.time >= timestamp.date(2026, 12, request.resource.data.day)
-          && request.time < timestamp.date(2026, 12, request.resource.data.day) + duration.value(1, 'd')
+          && (request.resource.data.keys().hasAny(['catchupDay'])
+            ? validCalendarCatchupWin(userId, request.resource.data)
+            : request.time >= timestamp.date(2026, 12, request.resource.data.day)
+              && request.time < timestamp.date(2026, 12, request.resource.data.day) + duration.value(1, 'd'))
           && get(/databases/$(database)/documents/globalConfig/christmasEvent).data.part == 2;
+      }
+
+      match /christmasCalendarCatchups/{dayId} {
+        allow read: if isVerifiedUser() && request.auth.uid == userId;
+        allow create: if isVerifiedUser() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['missedDay', 'wonAt'])
+          && request.resource.data.missedDay is int
+          && request.resource.data.wonAt == request.time
+          && catchupMatchesNewWin(userId, dayId, request.resource.data.missedDay);
       }
 
       match /christmasCalendarClaims/{dayId} {
