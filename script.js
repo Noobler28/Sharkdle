@@ -8070,6 +8070,7 @@ allBadges.push(
     { id: "Paradise", name: "Paradise", emoji: "\u{1F334}", description: "A summer crate badge." },
     { id: "Christmas", name: "Christmas", emoji: "\u{1F384}", description: "A christmas crate badge." },
     { id: "advent-2026", name: "Advent 2026", emoji: "\u{1F381}", description: "Exclusive completion badge for opening all 31 Advent Calendar 2026 gifts.", rarity: "exclusive" },
+    { id: "coal", name: "Coal", emoji: "🪨", description: "Open Santa Jaws’ December 25 Advent gift.", rarity: "exclusive" },
     { id: "gretel", name: "Gretel", emoji: "\u{1F386}", description: "Awarded for uncovering Gretchen's story in the New Year 2027 event.", rarity: "exclusive" },
     { id: "Present", name: "Present", emoji: "\u{1F381}", description: "A christmas crate badge." },
     { id: "Snowflake", name: "Snowflake", emoji: "\u{2744}\uFE0F", description: "A christmas crate badge." },

@@ -16,7 +16,7 @@
         8: { shields: 1 }, 10: { xp: 15000 }, 11: { profileIcon: true }, 12: { spins: 2 },
         14: { pearls: 150 }, 15: { passLevels: 1 }, 17: { xp: 25000 }, 19: { shields: 2 },
         21: { passLevels: 2 }, 22: { pearls: 300 }, 24: { profileTheme: true },
-        25: { premiumSpins: 1 }, 26: { xp: 50000 }, 28: { pearls: 500 }, 29: { spins: 3 }
+        25: { premiumSpins: 1, coalBadge: true }, 26: { xp: 50000 }, 28: { pearls: 500 }, 29: { spins: 3 }
     };
     const rewardFor = day => ({ ...(DAILY_REWARDS[day] || {}), ...(CRATE_REWARDS[day] ? { crates: CRATE_REWARDS[day] } : {}) });
     const ordinal = day => `${day}${day % 100 >= 11 && day % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] || "th")}`;
@@ -31,6 +31,7 @@
         if (reward.shields) parts.push(`${reward.shields} Streak Shield${reward.shields === 1 ? "" : "s"}`);
         if (reward.profileIcon) parts.push("Exclusive Profile Icon");
         if (reward.profileTheme) parts.push("Exclusive Profile Theme");
+        if (reward.coalBadge) parts.push("Coal Badge");
         return parts.join(" + ");
     };
     const rewardEmoji = reward => {
@@ -43,11 +44,12 @@
         if (reward.shields) icons.push("🛡️");
         if (reward.profileIcon) icons.push("🖼️");
         if (reward.profileTheme) icons.push("🌊");
+        if (reward.coalBadge) icons.push("🪨");
         return icons.join(" ") || "🎁";
     };
     const state = { part: 1, previewUid: null, previewPart: null, previewDay: 1,
         previewWon: false, previewClaims: new Set(), uid: null, wins: new Set(), claims: new Set(), loaded: false,
-        loading: false, opening: false, busy: false };
+        loading: false, winRevision: 0, opening: false, busy: false };
     const admin = () => Boolean(currentUser?.uid && isDeveloperUid(currentUser.uid));
     const previewing = () => admin() && state.previewUid === currentUser.uid && state.previewPart !== null;
     const activePart = () => previewing() ? state.previewPart : state.part;
@@ -77,16 +79,24 @@
         if (state.uid !== uid) {
             state.uid = uid; state.wins = new Set(); state.claims = new Set(); state.loaded = false;
         }
+        const winRevision = state.winRevision;
         try {
             const [wins, claims] = await Promise.all([
                 userRef(uid).collection("christmasCalendarWins").get({ source: "server" }),
                 userRef(uid).collection("christmasCalendarClaims").get({ source: "server" })
             ]);
             if (currentUser?.uid !== uid) return;
-            state.wins = new Set(wins.docs.map(doc => Number(doc.id)));
+            const loadedWins = wins.docs.map(doc => Number(doc.id));
+            // Win receipts are append-only. A read started before a win may omit it.
+            if (winRevision === state.winRevision) state.wins = new Set(loadedWins);
+            else for (const day of loadedWins) state.wins.add(day);
             state.claims = new Set(claims.docs.map(doc => Number(doc.id)));
             state.loaded = true;
             window.SharkdleCorners?.check('calendar', { gifts: state.claims.size });
+            const day = dayAt();
+            if (state.part === 2 && !previewing() && day && !state.wins.has(day) && !state.claims.has(day)) {
+                await recordWin("daily", { recover: true });
+            }
         } catch (error) {
             console.warn("Christmas calendar could not load:", error);
         } finally {
@@ -96,9 +106,12 @@
         }
     }
 
-    async function recordWin(mode) {
-        if (!currentUser?.uid || !db || activePart() !== 2) return;
-        if (previewing()) { state.previewWon = true; rerender(); return; }
+    async function recordWin(mode, { recover = false } = {}) {
+        if (!currentUser?.uid || !db) return;
+        if (previewing()) {
+            if (activePart() === 2) { state.previewWon = true; rerender(); }
+            return;
+        }
         const day = dayAt(), uid = currentUser.uid;
         if (!day) return;
         const profile = userRef(uid);
@@ -107,10 +120,22 @@
         try {
             const unlockedDay = await db.runTransaction(async tx => {
                 const config = await tx.get(configRef());
-                const win = await tx.get(winRef);
                 if (config.data()?.part !== 2 || dayAt() !== day) return null;
+                const win = await tx.get(winRef);
+                if (recover && win.exists) return day;
                 const wonAt = firebase.firestore.FieldValue.serverTimestamp();
                 if (!win.exists) {
+                    if (recover) {
+                        const saved = (await tx.get(db.collection("userDaily").doc(uid))).data();
+                        const date = `${YEAR}-12-${String(day).padStart(2, "0")}`;
+                        const dayStart = START + (day - 1) * DAY_MS;
+                        const hasSavedWin = [saved, saved?.modes?.rays, saved?.modes?.mixed].some(result => {
+                            const savedAt = result?.lastUpdated?.toMillis?.();
+                            return result?.date === date && result.completed === true && result.won === true
+                                && savedAt >= dayStart && savedAt < dayStart + DAY_MS;
+                        });
+                        if (!hasSavedWin || dayAt() !== day) return null;
+                    }
                     tx.set(winRef, { uid, day, mode: mode === "daily" ? "daily" : "infinite", wonAt });
                     return day;
                 }
@@ -127,7 +152,15 @@
                 return missedDay;
             });
             if (currentUser?.uid !== uid) return;
-            await refresh();
+        if (unlockedDay) {
+                if (!ownsState()) {
+                    state.uid = uid; state.wins = new Set(); state.claims = new Set(); state.loaded = false;
+                }
+                state.wins.add(unlockedDay);
+                state.winRevision++;
+                rerender();
+            }
+            if (!recover) await refresh();
             if (unlockedDay && !state.claims.has(unlockedDay)) {
                 showNotification(unlockedDay === day
                     ? "Santa Jaws has a present for you! Open today's Christmas calendar gift."
@@ -135,7 +168,7 @@
             }
         } catch (error) {
             console.warn("Christmas calendar win could not save:", error);
-            if (currentUser?.uid === uid) showNotification("Your calendar win could not save. Reconnect and win again to unlock a gift.", "error", 4500);
+            if (!recover && currentUser?.uid === uid) showNotification("Your calendar win could not save. Reconnect and win again to unlock a gift.", "error", 4500);
         }
     }
 
@@ -241,7 +274,12 @@
                         .filter(otherDay => otherDay !== day).map(otherDay => claims.doc(String(otherDay)));
                     const otherClaims = await Promise.all(otherClaimRefs.map(ref => tx.get(ref)));
                     completionBonus = otherClaims.every(snapshot => snapshot.exists);
-                    if (completionBonus) next.unlockedBadges = [...new Set([...(Array.isArray(remote.unlockedBadges) ? remote.unlockedBadges : ["starter"]), "advent-2026"])] ;
+                }
+                if (completionBonus || reward.coalBadge) {
+                    const badges = new Set(Array.isArray(remote.unlockedBadges) ? remote.unlockedBadges : ["starter"]);
+                    if (completionBonus) badges.add("advent-2026");
+                    if (reward.coalBadge) badges.add("coal");
+                    next.unlockedBadges = [...badges];
                 }
                 const payload = { totalXP: next.totalXP, ...getSharkPassSyncPayload(next), pearls: next.pearls,
                     pearlBalanceUpdatedAt: getPearlBalanceUpdatedAt(next), lastUpdated: Date.now() };
@@ -253,7 +291,7 @@
                 }
                 if (reward.profileIcon) payload.earnedCosmetics = next.earnedCosmetics;
                 if (reward.profileTheme) payload.unlockedCardThemes = next.unlockedCardThemes;
-                if (completionBonus) payload.unlockedBadges = next.unlockedBadges;
+                if (completionBonus || reward.coalBadge) payload.unlockedBadges = next.unlockedBadges;
                 tx.set(profileRef, payload, { merge: true });
                 tx.set(claimRef, { uid, day, claimedAt: firebase.firestore.FieldValue.serverTimestamp() });
                 return { profile: next, completionBonus };
@@ -268,7 +306,7 @@
             updateHomeV3Sidebar(result.profile); renderCratesButton();
             if (reward.profileIcon && typeof loadEarnedCosmetics === "function") loadEarnedCosmetics();
             if (reward.profileTheme && typeof renderThemeSelection === "function") renderThemeSelection();
-            if (result.completionBonus && typeof updateProfileBadgeUI === "function") updateProfileBadgeUI();
+            if ((result.completionBonus || reward.coalBadge) && typeof updateProfileBadgeUI === "function") updateProfileBadgeUI();
             markGiftOpened(day);
             await animateGift(reward, false, uid);
             if (result.completionBonus) showNotification("All 31 Advent gifts opened! You earned the Exclusive Advent 2026 Badge.", "success", 5000);
@@ -297,8 +335,7 @@
             <div class="christmas-calendar-grid" aria-label="Christmas advent calendar">${Array.from({ length: DAY_COUNT }, (_, i) => {
                 const number = i + 1, status = statusFor(number), ready = status === "ready", claimed = status === "opened";
                 const label = status === "win-needed" ? "Win to open" : status === "missed" ? "Missed" : status === "ended" ? "Ended" : claimed ? "Opened" : ready ? "Open gift" : "Locked";
-                const rewardText = rewardLabel(rewardFor(number));
-                return `<button class="christmas-calendar-day ${status}" type="button" data-calendar-day="${number}" aria-label="December ${ordinal(number)} gift, ${label}" ${ready && !state.busy ? "" : "disabled"}><b>${number}</b><span class="christmas-calendar-gift-icon" aria-hidden="true"></span><small>Dec ${ordinal(number)} gift</small><em>${label}</em></button>`;
+                return `<button class="christmas-calendar-day ${status}" type="button" data-calendar-day="${number}" aria-label="December ${ordinal(number)} gift, ${label}" ${ready && !state.busy ? "" : "disabled"}><b>${number}</b><span class="christmas-calendar-gift-icon" aria-hidden="true"></span><small>${number === 25 ? "Coal Badge + Spin" : `Dec ${ordinal(number)} gift`}</small><em>${label}</em></button>`;
             }).join("")}</div>
             <div id="christmas-present-reveal" class="christmas-present-reveal" hidden></div>
             <p class="christmas-calendar-fine-print">Open unlocked gifts through December 31.</p>
