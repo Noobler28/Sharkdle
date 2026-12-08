@@ -907,10 +907,14 @@ function getMysteryProfileFilterHref() {
     if (state.yearEarliest !== "") params.set("yearEarliest", state.yearEarliest);
     if (state.yearLatest !== "") params.set("yearLatest", state.yearLatest);
 
-    if (!Array.from(params.keys()).length) return "";
+    if (speciesMode.key === "mixed" && (isMysteryProfileSpeciesDiscovered() || hasProfileFilterValue("type"))) {
+        params.set("speciesType", getSpeciesType(targetShark) === "shark" ? "shark" : "relative");
+    }
 
-    const speciesType = { sharks: "shark", rays: "ray", mixed: "all" }[speciesMode.key];
-    params.set("speciesType", speciesType);
+    if (!params.size) return "";
+
+    if (speciesMode.key === "sharks") params.set("speciesType", "shark");
+    if (speciesMode.key === "rays") params.set("speciesType", "relative");
 
     const path = typeof resolveAppPath === "function" ? resolveAppPath("Library/index.html") : "Library/index.html";
     return `${path}?${params.toString()}`;
@@ -1407,14 +1411,6 @@ async function initializeGame() {
     if (speciesMode.key === "nightmare") window.unlockAchievement?.("no_mercy_signed");
     await loadGameState()
 
-    // Recover today's saved win if event progress was unavailable when the win first occurred.
-    if (gameCompleted && gameWon) {
-        if (speciesMode.key !== "nightmare") {
-            window.recordThanksgivingEventActivity?.("dailyWin", 1);
-            if (guesses.length <= 5) window.recordThanksgivingEventActivity?.("dailyFast", 1);
-        }
-    }
-
     if (!gameCompleted && attempts === 0) {
         gameCompleted = true;
         gameWon = guesses.some(guess => guess.shark.name === targetShark.name);
@@ -1847,11 +1843,9 @@ if(shark.name === targetShark.name){
         recordNightmareCompletion(true, guessesTaken);
         finishNightmareCrossDeviceGuard("finished");
     } else {
-        window.recordThanksgivingEventActivity?.("dailyWin", 1);
         window.recordNewYearsEventActivity?.("dailyWin", 1, speciesMode.key);
         window.recordNewYearsEventActivity?.("win", 1);
         if (speciesMode.key === "sharks") window.recordNewYearsEventActivity?.("species", 1, targetShark.name);
-        if (guessesTaken <= 5) window.recordThanksgivingEventActivity?.("dailyFast", 1);
     }
     saveGameState()
     recordDailySpeciesHistory(true)

@@ -302,11 +302,80 @@ function getNightmareCompletionKey() {
     return `nightmareResultRecorded_${firebase.auth().currentUser?.uid || "guest"}_${today}_${nightmareRunId}`;
 }
 
-function recordNightmareCompletion(won, guessesTaken) {
+const FALLEN_DIVER_MESSAGES = [
+    "Made a brave descent into No Mercy.",
+    "Returned to the surface to dive another day.",
+    "Took on the deep and gave it a go.",
+    "Ended this dive with another still ahead.",
+    "Faced the depths and surfaced to regroup."
+];
+
+function publishFallenDiver() {
+    const user = firebase.auth().currentUser;
+    if (!user?.emailVerified || typeof db === "undefined" || !db) return;
+
+    const username = getBestLocalProfile()?.username?.trim();
+    const displayName = username && username !== user.email?.split("@")[0] ? username : "Anonymous diver";
+    db.collection("noMercyFallenDivers").doc(user.uid).set({
+        displayName: displayName.slice(0, 80),
+        lostAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(error => console.warn("Could not publish Fallen Divers entry.", error));
+}
+
+async function loadFallenDivers() {
+    const status = document.getElementById("fallen-divers-status");
+    const list = document.getElementById("fallen-divers-list");
+    status.hidden = false;
+    status.textContent = "Loading recent dives...";
+    list.hidden = true;
+    list.replaceChildren();
+
+    try {
+        const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const snapshot = await db.collection("noMercyFallenDivers")
+            .where("lostAt", ">=", cutoff)
+            .orderBy("lostAt", "desc")
+            .limit(10)
+            .get();
+
+        for (const entry of snapshot.docs) {
+            const { displayName, lostAt } = entry.data();
+            const date = lostAt?.toDate();
+            if (!date) continue;
+
+            const item = document.createElement("li");
+            const name = document.createElement("strong");
+            name.textContent = displayName;
+            const message = document.createElement("span");
+            const messageIndex = Math.floor(date.getTime() / 1000) % FALLEN_DIVER_MESSAGES.length;
+            message.textContent = FALLEN_DIVER_MESSAGES[messageIndex];
+            const time = document.createElement("time");
+            time.dateTime = date.toISOString();
+            time.textContent = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+            item.append(name, message, time);
+            list.append(item);
+        }
+
+        list.hidden = !list.childElementCount;
+        status.hidden = !list.hidden;
+        status.textContent = "No fallen divers in the past seven days.";
+    } catch (error) {
+        status.textContent = "Recent dives are unavailable. Reopen Fallen Divers to try again.";
+        console.warn("Could not load Fallen Divers.", error);
+    }
+}
+
+const fallenDivers = document.getElementById("fallen-divers");
+fallenDivers?.addEventListener("toggle", () => {
+    if (fallenDivers.open) loadFallenDivers();
+});
+
+function recordNightmareCompletion(won, guessesTaken, { restored = false } = {}) {
     const completionKey = getNightmareCompletionKey();
     if (localStorage.getItem(completionKey) === "true") return;
     localStorage.setItem(completionKey, "true");
     recordNightmareResult(won, guessesTaken);
+    if (!won && !restored) publishFallenDiver();
     const recent = JSON.parse(localStorage.getItem("nightmareRecentGames") || "[]");
     recent.unshift({
         date: new Date().toLocaleDateString(),
@@ -1446,14 +1515,6 @@ async function initializeGame() {
     if (speciesMode.key === "nightmare") window.unlockAchievement?.("no_mercy_signed");
     await loadGameState()
 
-    // Recover today's saved win if event progress was unavailable when the win first occurred.
-    if (gameCompleted && gameWon) {
-        if (speciesMode.key !== "nightmare") {
-            window.recordThanksgivingEventActivity?.("dailyWin", 1);
-            if (guesses.length <= 5) window.recordThanksgivingEventActivity?.("dailyFast", 1);
-        }
-    }
-
     if (!gameCompleted && attempts === 0) {
         gameCompleted = true;
         gameWon = guesses.some(guess => guess.shark.name === targetShark.name);
@@ -1510,7 +1571,7 @@ async function initializeGame() {
     updateMysteryProfilePanel();
     if (speciesMode.key === "nightmare") {
         updateNightmareDossier();
-        if (gameCompleted) recordNightmareCompletion(gameWon, guesses.length);
+        if (gameCompleted) recordNightmareCompletion(gameWon, guesses.length, { restored: true });
         if (!gameCompleted) {
             handleNightmareVisibilityChange();
             if (gameCompleted) return;
@@ -1896,11 +1957,9 @@ if(shark.name === targetShark.name){
         recordNightmareCompletion(true, guessesTaken);
         finishNightmareCrossDeviceGuard("finished");
     } else {
-        window.recordThanksgivingEventActivity?.("dailyWin", 1);
         window.recordNewYearsEventActivity?.("dailyWin", 1, speciesMode.key);
         window.recordNewYearsEventActivity?.("win", 1);
         if (speciesMode.key === "sharks") window.recordNewYearsEventActivity?.("species", 1, targetShark.name);
-        if (guessesTaken <= 5) window.recordThanksgivingEventActivity?.("dailyFast", 1);
     }
     saveGameState()
     recordDailySpeciesHistory(true)

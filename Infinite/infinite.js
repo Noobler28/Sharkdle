@@ -354,10 +354,14 @@ function getMysteryProfileFilterHref() {
     if (state.yearEarliest !== "") params.set("yearEarliest", state.yearEarliest);
     if (state.yearLatest !== "") params.set("yearLatest", state.yearLatest);
 
-    if (!Array.from(params.keys()).length) return "";
+    if (speciesMode.key === "mixed" && (isMysteryProfileSpeciesDiscovered() || getProfileGuessedSpecies().some(shark => getSpeciesType(shark) === getSpeciesType(targetShark)))) {
+        params.set("speciesType", getSpeciesType(targetShark) === "shark" ? "shark" : "relative");
+    }
 
-    const speciesType = { sharks: "shark", rays: "ray", mixed: "all" }[speciesMode.key];
-    params.set("speciesType", speciesType);
+    if (!params.size) return "";
+
+    if (speciesMode.key === "sharks") params.set("speciesType", "shark");
+    if (speciesMode.key === "rays") params.set("speciesType", "relative");
 
     const path = typeof resolveAppPath === "function" ? resolveAppPath("Library/index.html") : "Library/index.html";
     return `${path}?${params.toString()}`;
@@ -946,8 +950,6 @@ function makeGuess() {
         }
 
         updateStats(true, guessesTaken);
-        window.recordThanksgivingEventActivity?.("infinitePlay", 1);
-        window.recordThanksgivingEventActivity?.("infiniteWin", 1);
         window.recordNewYearsEventActivity?.("infiniteWin", 1, speciesMode.key);
         window.recordNewYearsEventActivity?.("win", 1);
         if (speciesMode.key === "sharks") window.recordNewYearsEventActivity?.("species", 1, targetShark.name);
@@ -1000,7 +1002,6 @@ function makeGuess() {
         createBubbles();
 
     } else if (attempts === 0) {
-        window.recordThanksgivingEventActivity?.("infinitePlay", 1);
         updateStats(false);
         recordInfiniteSpeciesHistory(false);
 

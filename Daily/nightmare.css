@@ -155,6 +155,28 @@ body.nightmare-mode .category.correct { border-color: rgba(181,18,27,.62); }
     border-radius: 14px;
     background: #191919;
 }
+.fallen-divers {
+    position: relative;
+    width: min(1260px, calc(100% - 8px));
+    margin: 8px auto 0;
+    padding: 16px;
+    border: 1px solid rgba(181,18,27,.36);
+    border-radius: 14px;
+    background: #191919;
+    color: #eee;
+}
+.fallen-divers summary { cursor: pointer; font-weight: 800; }
+.fallen-divers p,
+.fallen-divers ul { margin: 12px 0 0; }
+.fallen-divers ul { list-style: none; padding: 0; }
+.fallen-divers li {
+    display: grid;
+    gap: 4px;
+    padding: 10px 0;
+    border-top: 1px solid #3b3b3b;
+    overflow-wrap: anywhere;
+}
+.fallen-divers time { color: #bbb; font-size: .875rem; }
 .nightmare-dossier > div { display: grid; gap: 4px; text-align: center; }
 .nightmare-dossier span,.nightmare-result-note { color: #a3a3a3; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .nightmare-dossier strong { color: #fff; font-size: 16px; }

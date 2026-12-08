@@ -257,6 +257,18 @@ service cloud.firestore {
     }
 
     // Daily game state; developers may read participation for admin insights.
+    match /noMercyFallenDivers/{userId} {
+      allow list: if request.query.limit <= 10;
+      allow create, update: if isVerifiedUser()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["displayName", "lostAt"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.lostAt == request.time;
+      allow delete: if isVerifiedUser() && request.auth.uid == userId;
+    }
+
     match /userDaily/{userId} {
       allow read: if isVerifiedUser() && (request.auth.uid == userId || isDeveloper());
       allow write: if isVerifiedUser() && request.auth.uid == userId;
