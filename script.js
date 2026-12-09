@@ -7189,32 +7189,27 @@ function closeHomeCratesModal() {
 
 async function openAllCrates() {
     if (!currentUser || crateOpeningInProgress || seasonalCrateCraftingInProgress) return;
-    const profileData = getCurrentProfileData();
-    const inventory = getCrateInventory(profileData);
-    if (!Object.values(inventory).some(count => count >= 1)) return;
-
     const uid = currentUser.uid;
-    const previousProfile = structuredClone(profileData);
-    const openedTypes = new Set();
-    let opened = 0;
-    let duplicateXp = 0;
-    const rewards = new Map();
+    let result;
     crateOpeningInProgress = true;
     try {
         renderCratesModal();
-        for (const crateId of Object.keys(inventory)) {
-            while (Number.isFinite(inventory[crateId]) && inventory[crateId] >= 1) {
-                const { reward, duplicateReward, duplicateXpAward } = rollCrateReward(profileData, inventory, crateId);
-                opened += 1;
-                openedTypes.add(crateId);
-                if (duplicateReward) {
-                    duplicateXp += duplicateXpAward.totalXp;
-                } else {
-                    rewards.set(reward.name, (rewards.get(reward.name) || 0) + 1);
+        result = await openCratesTransaction(uid, (profile, inventory) => {
+            const openedTypes = new Set();
+            let opened = 0;
+            let duplicateXp = 0;
+            const rewards = new Map();
+            for (const crateId of Object.keys(inventory)) {
+                while (Number.isFinite(inventory[crateId]) && inventory[crateId] >= 1) {
+                    const { reward, duplicateReward, duplicateXpAward } = rollCrateReward(profile, inventory, crateId);
+                    opened += 1;
+                    openedTypes.add(crateId);
+                    if (duplicateReward) duplicateXp += duplicateXpAward.totalXp;
+                    else rewards.set(reward.name, (rewards.get(reward.name) || 0) + 1);
                 }
             }
-        }
-        await persistCrateProfileUpdate(profileData, previousProfile);
+            return opened ? { opened, openedTypes, duplicateXp, rewards } : null;
+        });
     } catch (error) {
         console.warn("Bulk crate opening failed:", error);
         if (currentUser?.uid === uid) {
@@ -7228,6 +7223,11 @@ async function openAllCrates() {
     }
 
     if (currentUser?.uid !== uid) return;
+    if (!result) {
+        showNotification("You don't have any crates to open.", "info", 3500);
+        return;
+    }
+    const { opened, openedTypes, duplicateXp, rewards } = result;
     window.recordNewYearsEventActivity?.("crate", opened);
     openedTypes.forEach(unlockCrateAchievement);
     updateProfileBadgeUI();
@@ -7478,19 +7478,8 @@ function grantCrateReward(profileData, reward) {
     };
 }
 
-async function persistCrateProfileUpdate(profileData, previousProfile) {
-    if (!getCrateInventoryUpdatedAt(profileData)) {
-        markCrateInventoryChanged(profileData);
-    }
-    profileData.lastUpdated = Date.now();
-    if (!previousProfile) saveUserProfileLocally(profileData, { skipRemoteSync: true });
-
-    if (!currentUser || !db) {
-        if (previousProfile) throw new Error("Crate sync unavailable");
-        return;
-    }
-    const ref = db.collection("userStats").doc(currentUser.uid);
-    const payload = {
+function buildCrateProfilePayload(profileData) {
+    return {
         crateInventory: normalizeCrateInventory(profileData.crateInventory),
         crateInventoryUpdatedAt: getCrateInventoryUpdatedAt(profileData),
         cratesOpened: Math.max(0, Number(profileData.cratesOpened) || 0),
@@ -7509,19 +7498,37 @@ async function persistCrateProfileUpdate(profileData, previousProfile) {
         lastUpdated: profileData.lastUpdated,
         ...buildCosmeticSyncPayload(profileData)
     };
-    if (previousProfile) {
-        await db.runTransaction(async transaction => {
-            const remote = (await transaction.get(ref)).data() || {};
-            if (getCrateInventoryUpdatedAt(remote) !== getCrateInventoryUpdatedAt(previousProfile) ||
-                getProfileTimestampMs(remote.lastUpdated) > getProfileTimestampMs(previousProfile.lastUpdated)) {
-                throw new Error("Profile changed before crates could be opened");
-            }
-            transaction.set(ref, payload, { merge: true });
-        });
-        if (currentUser?.uid === ref.id) saveUserProfileLocally(profileData, { skipRemoteSync: true });
-    } else {
-        await ref.set(payload, { merge: true });
-    }
+}
+
+async function persistCrateProfileUpdate(profileData) {
+    if (!getCrateInventoryUpdatedAt(profileData)) markCrateInventoryChanged(profileData);
+    profileData.lastUpdated = Date.now();
+    saveUserProfileLocally(profileData, { skipRemoteSync: true });
+    if (!currentUser || !db) return;
+    await db.collection("userStats").doc(currentUser.uid).set(buildCrateProfilePayload(profileData), { merge: true });
+}
+
+async function openCratesTransaction(uid, rollRewards) {
+    if (!db) throw new Error("Crate sync unavailable");
+    const local = getCurrentProfileData();
+    const ref = db.collection("userStats").doc(uid);
+    const { profile, result } = await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(ref);
+        const remote = snapshot.data() || {};
+        const profile = mergeProfilesSafely(local, remote, { preferRemote: true });
+        // Use the transaction's inventory so retries and other devices cannot spend the same crate.
+        const inventory = getCrateInventory(snapshot.exists ? remote : profile);
+        profile.crateInventory = inventory;
+        profile.crateInventoryUpdatedAt = getCrateInventoryUpdatedAt(remote);
+        const result = rollRewards(profile, inventory);
+        if (result) {
+            profile.lastUpdated = Date.now();
+            transaction.set(ref, buildCrateProfilePayload(profile), { merge: true });
+        }
+        return { profile, result };
+    });
+    if (currentUser?.uid === uid) saveUserProfileLocally(profile, { skipRemoteSync: true });
+    return result;
 }
 
 const CRATE_UNBOX_THEME_IDS = ["reef", "summer", "christmas", "halloween", "thanksgiving", "easter", "newyears", "stpatricks", "valentines", "legacy"];
@@ -7749,22 +7756,13 @@ async function openCrate(crateId = "reef") {
         return;
     }
     const uid = currentUser.uid;
-    const profileData = getCurrentProfileData();
-    const inventory = getCrateInventory(profileData);
-    if ((inventory[crateId] || 0) <= 0) {
-        renderCratesModal();
-        const crateName = getCrateDefinition(crateId).name;
-        showNotification(`You don't have any ${crateName}s to open.`, "error", 2800);
-        return;
-    }
-
     crateOpeningInProgress = true;
     try {
-        updateSeasonalCrateCraftingUI(profileData);
-        const rollbackProfileData = JSON.parse(JSON.stringify(profileData));
-        const { reward, duplicateReward, duplicateXpAward } = rollCrateReward(profileData, inventory, crateId);
+        updateSeasonalCrateCraftingUI(getCurrentProfileData());
+        let result;
         try {
-            await persistCrateProfileUpdate(profileData, rollbackProfileData);
+            result = await openCratesTransaction(uid, (profile, inventory) =>
+                inventory[crateId] >= 1 ? rollCrateReward(profile, inventory, crateId) : null);
         } catch (error) {
             console.warn("Crate sync failed:", error);
             if (currentUser?.uid === uid) {
@@ -7774,11 +7772,15 @@ async function openCrate(crateId = "reef") {
             return;
         }
         if (currentUser?.uid !== uid) return;
-        renderCratesButton();
+        if (!result) {
+            showNotification(`You don't have any ${getCrateDefinition(crateId).name}s to open.`, "error", 2800);
+            return;
+        }
+        const { reward, duplicateReward, duplicateXpAward } = result;
         renderCratesModal();
         window.recordNewYearsEventActivity?.("crate", 1);
 
-        if (getCrateInstantOpenEnabled(profileData)) {
+        if (getCrateInstantOpenEnabled()) {
             finalizeCrateRewardPresentation(reward, duplicateReward, duplicateXpAward, crateId);
             return;
         }
