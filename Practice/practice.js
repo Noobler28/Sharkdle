@@ -247,7 +247,7 @@ function makeGuess() {
         winLoseScreen.innerHTML = `
             <button onclick="document.getElementById('win-lose-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
             <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">🎉 You Found It!</h2>
-            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${targetShark.name}</b></p>
+            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(getSpeciesNameLabel(targetShark))}</b></p>
             <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
             <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">You took ${guessesMade} guess${guessesMade !== 1 ? 'es' : ''}.</p>
             <div style="margin: 20px 0; padding: 15px; background: linear-gradient(135deg, rgba(0, 180, 216, 0.15), rgba(77, 208, 225, 0.1)); border-radius: 8px; border: 2px solid rgba(77, 208, 225, 0.3);">
@@ -278,7 +278,7 @@ const card = document.createElement("div")
 card.className="guess-card"
 
 const nameColor = normalizeInput(shark.name) === normalizeInput(targetShark.name) ? "#00ff00" : "#ff0000"
-card.innerHTML = `<b style="color: ${nameColor};">${shark.name}</b> (click)`
+card.innerHTML = `<b style="color: ${nameColor};">${escapeHtml(getSpeciesNameLabel(shark))}</b> (click)`
 
 const feedbackDiv = document.createElement("div")
 feedbackDiv.className="feedback"
@@ -416,7 +416,7 @@ sharkGuessInput.addEventListener("input", function() {
         const guessedClass = isGuessed ? 'guessed' : '';
         const speciesName = encodeURIComponent(shark.name);
         const disabledAttr = isGuessed ? 'aria-disabled="true"' : `data-species-name="${speciesName}"`;
-        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}>${escapeHtml(shark.name)}</div>`;
+        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}>${escapeHtml(getSpeciesNameLabel(shark))}</div>`;
     }).join("");
 
     suggestionsDiv.classList.add("active");

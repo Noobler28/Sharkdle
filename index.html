@@ -121,7 +121,7 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 
-<script src="sharks.js"></script>
+<script src="sharks.js?v=20261209-scientific-names"></script>
 
 
     <link rel="stylesheet" href="mobile.css?v=20261117-home-crate-grid" media="(max-width: 820px)">
@@ -1171,6 +1171,17 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
               </label>
             </section>
 
+            <section class="profile-settings-row">
+              <div class="profile-settings-copy">
+                <strong>Show Scientific Names</strong>
+                <span>Show scientific names alongside common names.</span>
+              </div>
+              <label class="toggle-switch" for="show-scientific-names-toggle">
+                <input id="show-scientific-names-toggle" type="checkbox" aria-label="Show Scientific Names" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </section>
+
             <section class="profile-settings-row profile-settings-audio-row">
               <div class="profile-settings-copy">
                 <strong>Background Audio</strong>
@@ -1757,10 +1768,11 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
 </div>
 
 <div class="home-crates-actions">
+<button id="home-open-all-crates-btn" type="button" onclick="openAllCrates()" disabled>Open All Crates</button>
 <button id="home-crates-crafting-btn" type="button" onclick="openCraftingModalFromHome()">Crate Crafting</button>
 <button type="button" onclick="closeHomeCratesModal()">Close</button>
 </div>
-<p id="home-crates-status" class="home-crates-status">Win games for a chance to earn crates.</p>
+<p id="home-crates-status" role="status" class="home-crates-status">Win games for a chance to earn crates.</p>
 </div>
 </div>
 
@@ -1972,7 +1984,7 @@ content="Play Sharkdle, the daily shark guessing game. Guess shark species from 
     </form>
 </dialog>
 
-<script src="script.js?v=20261203-coal-badge"></script>
+<script src="script.js?v=20261209-crates"></script>
 <script>
 window.addEventListener("sharkdle-home-data-ready", () => {
     window.setTimeout(() => document.getElementById("home-loading-screen")?.classList.add("hidden"), 450);

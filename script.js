@@ -7125,6 +7125,11 @@ function renderHomeCratesModal() {
     const status = document.getElementById("home-crates-status");
     const craftingBtn = document.getElementById("home-crates-crafting-btn");
 
+    const openAllButton = document.getElementById("home-open-all-crates-btn");
+    if (openAllButton) {
+        openAllButton.disabled = !currentUser || totalCount < 1 || crateOpeningInProgress || seasonalCrateCraftingInProgress;
+    }
+
     if (reefCountEl) reefCountEl.textContent = reefCount;
 
     if (reefBtn) {
@@ -7180,6 +7185,62 @@ function openHomeCratesModal() {
 function closeHomeCratesModal() {
     const modal = document.getElementById("homeCratesModal");
     if (modal) modal.classList.add("hidden");
+}
+
+async function openAllCrates() {
+    if (!currentUser || crateOpeningInProgress || seasonalCrateCraftingInProgress) return;
+    const profileData = getCurrentProfileData();
+    const inventory = getCrateInventory(profileData);
+    if (!Object.values(inventory).some(count => count >= 1)) return;
+
+    const uid = currentUser.uid;
+    const previousProfile = structuredClone(profileData);
+    const openedTypes = new Set();
+    let opened = 0;
+    let duplicateXp = 0;
+    const rewards = new Map();
+    crateOpeningInProgress = true;
+    try {
+        renderCratesModal();
+        for (const crateId of Object.keys(inventory)) {
+            while (Number.isFinite(inventory[crateId]) && inventory[crateId] >= 1) {
+                const { reward, duplicateReward, duplicateXpAward } = rollCrateReward(profileData, inventory, crateId);
+                opened += 1;
+                openedTypes.add(crateId);
+                if (duplicateReward) {
+                    duplicateXp += duplicateXpAward.totalXp;
+                } else {
+                    rewards.set(reward.name, (rewards.get(reward.name) || 0) + 1);
+                }
+            }
+        }
+        await persistCrateProfileUpdate(profileData, previousProfile);
+    } catch (error) {
+        console.warn("Bulk crate opening failed:", error);
+        if (currentUser?.uid === uid) {
+            await loadUserProfile();
+            showNotification("Crates could not be saved. Please try again.", "error", 4500);
+        }
+        return;
+    } finally {
+        crateOpeningInProgress = false;
+        renderCratesModal();
+    }
+
+    if (currentUser?.uid !== uid) return;
+    window.recordNewYearsEventActivity?.("crate", opened);
+    openedTypes.forEach(unlockCrateAchievement);
+    updateProfileBadgeUI();
+    renderConsumablesPage();
+    const summary = [...rewards].map(([name, count]) => count > 1 ? name + " ×" + count : name);
+    if (duplicateXp) summary.push(duplicateXp.toLocaleString() + " XP from duplicates");
+    const status = document.getElementById("home-crates-status");
+    const message = "Opened " + opened + (opened === 1 ? " crate." : " crates.");
+    if (status) status.textContent = [message, ...summary].join(" ");
+    showNotification(message, "success", 3500);
+    updateIndexStats();
+    loadEarnedCosmetics();
+    renderThemeSelection();
 }
 
 async function openHomeCrate(crateId = "reef") {
@@ -7417,15 +7478,19 @@ function grantCrateReward(profileData, reward) {
     };
 }
 
-async function persistCrateProfileUpdate(profileData) {
+async function persistCrateProfileUpdate(profileData, previousProfile) {
     if (!getCrateInventoryUpdatedAt(profileData)) {
         markCrateInventoryChanged(profileData);
     }
     profileData.lastUpdated = Date.now();
-    saveUserProfileLocally(profileData, { skipRemoteSync: true });
+    if (!previousProfile) saveUserProfileLocally(profileData, { skipRemoteSync: true });
 
-    if (!currentUser || !db) return;
-    await db.collection("userStats").doc(currentUser.uid).set({
+    if (!currentUser || !db) {
+        if (previousProfile) throw new Error("Crate sync unavailable");
+        return;
+    }
+    const ref = db.collection("userStats").doc(currentUser.uid);
+    const payload = {
         crateInventory: normalizeCrateInventory(profileData.crateInventory),
         crateInventoryUpdatedAt: getCrateInventoryUpdatedAt(profileData),
         cratesOpened: Math.max(0, Number(profileData.cratesOpened) || 0),
@@ -7443,7 +7508,20 @@ async function persistCrateProfileUpdate(profileData) {
         unlockedCardThemes: Array.isArray(profileData.unlockedCardThemes) ? profileData.unlockedCardThemes : ["default"],
         lastUpdated: profileData.lastUpdated,
         ...buildCosmeticSyncPayload(profileData)
-    }, { merge: true });
+    };
+    if (previousProfile) {
+        await db.runTransaction(async transaction => {
+            const remote = (await transaction.get(ref)).data() || {};
+            if (getCrateInventoryUpdatedAt(remote) !== getCrateInventoryUpdatedAt(previousProfile) ||
+                getProfileTimestampMs(remote.lastUpdated) > getProfileTimestampMs(previousProfile.lastUpdated)) {
+                throw new Error("Profile changed before crates could be opened");
+            }
+            transaction.set(ref, payload, { merge: true });
+        });
+        if (currentUser?.uid === ref.id) saveUserProfileLocally(profileData, { skipRemoteSync: true });
+    } else {
+        await ref.set(payload, { merge: true });
+    }
 }
 
 const CRATE_UNBOX_THEME_IDS = ["reef", "summer", "christmas", "halloween", "thanksgiving", "easter", "newyears", "stpatricks", "valentines", "legacy"];
@@ -7639,12 +7717,38 @@ function toggleCrateInstantOpen(enabled) {
     renderCratesModal();
 }
 
+function rollCrateReward(profileData, inventory, crateId) {
+    const openTimestamp = Date.now();
+    inventory[crateId] -= 1;
+    profileData.crateInventory = normalizeCrateInventory(inventory);
+    markCrateInventoryChanged(profileData, openTimestamp);
+    profileData.cratesOpened = getOpenedCrateCount(profileData) + 1;
+    const rewardRarity = pickCrateRewardRarity(profileData);
+    const rarityRewards = getCrateRewardsByRarity(rewardRarity, crateId);
+    const pool = getCratePoolById(crateId);
+    const reward = rarityRewards[Math.floor(Math.random() * rarityRewards.length)] || pool[0];
+    const previousCratesSinceLegendary = getCratesSinceLegendary(profileData);
+    const { duplicateReward } = grantCrateReward(profileData, reward);
+    profileData.cratesSinceLegendary = reward.rarity === "legendary" ? 0 : previousCratesSinceLegendary + 1;
+    let duplicateXpAward = null;
+    if (duplicateReward) {
+        const baseDuplicateXp = crateDuplicateXpRewards[reward.rarity] || crateDuplicateXpRewards.common;
+        duplicateXpAward = typeof window.applyLimitedTimeXpBonus === "function"
+            ? window.applyLimitedTimeXpBonus(baseDuplicateXp)
+            : { totalXp: baseDuplicateXp, baseXp: baseDuplicateXp, bonusXp: 0, multiplier: 1, event: null };
+        profileData.totalXP = (profileData.totalXP || 0) + duplicateXpAward.totalXp;
+        applySharkPassXpGain(profileData, duplicateXpAward.totalXp);
+    }
+    return { reward, duplicateReward, duplicateXpAward };
+}
+
 async function openCrate(crateId = "reef") {
     if (crateOpeningInProgress || seasonalCrateCraftingInProgress) return;
     if (!currentUser) {
         openLoginModal();
         return;
     }
+    const uid = currentUser.uid;
     const profileData = getCurrentProfileData();
     const inventory = getCrateInventory(profileData);
     if ((inventory[crateId] || 0) <= 0) {
@@ -7658,38 +7762,18 @@ async function openCrate(crateId = "reef") {
     try {
         updateSeasonalCrateCraftingUI(profileData);
         const rollbackProfileData = JSON.parse(JSON.stringify(profileData));
-        const openTimestamp = Date.now();
-        inventory[crateId] -= 1;
-        profileData.crateInventory = normalizeCrateInventory(inventory);
-        markCrateInventoryChanged(profileData, openTimestamp);
-        profileData.cratesOpened = getOpenedCrateCount(profileData) + 1;
-        const rewardRarity = pickCrateRewardRarity(profileData);
-        const rarityRewards = getCrateRewardsByRarity(rewardRarity, crateId);
-        const pool = getCratePoolById(crateId);
-        const reward = rarityRewards[Math.floor(Math.random() * rarityRewards.length)] || pool[0];
-        const previousCratesSinceLegendary = getCratesSinceLegendary(profileData);
-        const { duplicateReward } = grantCrateReward(profileData, reward);
-        profileData.cratesSinceLegendary = reward.rarity === "legendary" ? 0 : previousCratesSinceLegendary + 1;
-        let duplicateXpAward = null;
-        if (duplicateReward) {
-            const baseDuplicateXp = crateDuplicateXpRewards[reward.rarity] || crateDuplicateXpRewards.common;
-            duplicateXpAward = typeof window.applyLimitedTimeXpBonus === "function"
-                ? window.applyLimitedTimeXpBonus(baseDuplicateXp)
-                : { totalXp: baseDuplicateXp, baseXp: baseDuplicateXp, bonusXp: 0, multiplier: 1, event: null };
-            profileData.totalXP = (profileData.totalXP || 0) + duplicateXpAward.totalXp;
-            applySharkPassXpGain(profileData, duplicateXpAward.totalXp);
-        }
+        const { reward, duplicateReward, duplicateXpAward } = rollCrateReward(profileData, inventory, crateId);
         try {
-            await persistCrateProfileUpdate(profileData);
+            await persistCrateProfileUpdate(profileData, rollbackProfileData);
         } catch (error) {
             console.warn("Crate sync failed:", error);
-            Object.assign(profileData, rollbackProfileData);
-            saveUserProfileLocally(profileData, { skipRemoteSync: true });
-            renderCratesButton();
-            renderCratesModal();
-            showNotification("Crate could not be saved. No crate was opened.", "error", 3600);
+            if (currentUser?.uid === uid) {
+                await loadUserProfile();
+                showNotification("Crate could not be saved. Please try again.", "error", 3600);
+            }
             return;
         }
+        if (currentUser?.uid !== uid) return;
         renderCratesButton();
         renderCratesModal();
         window.recordNewYearsEventActivity?.("crate", 1);
@@ -8957,6 +9041,43 @@ function setupProfileSync() {
     });
 }
 
+async function claimRetiredThanksgivingRewards(uid, eventState) {
+    // These are the milestones from the retired Thanksgiving Reef event.
+    const milestones = [[25, 1], [50, 2], [75, 3], [100, 4], [125, 5], [150, 6], [175, 7], [250, 10]];
+    const getUnclaimed = state => milestones.filter(([points]) =>
+        Number(state?.points) >= points && !(state.claimedRewards || []).some(claim => Number(claim) === points));
+    if (!db || !getUnclaimed(eventState).length) return;
+
+    const ref = db.collection("userStats").doc(uid);
+    const granted = await db.runTransaction(async transaction => {
+        const profile = (await transaction.get(ref)).data() || {};
+        const state = profile.thanksgivingEvent;
+        const unclaimed = getUnclaimed(state);
+        if (!unclaimed.length) return 0;
+
+        const inventory = getCrateInventory(profile);
+        const crates = unclaimed.reduce((sum, [, count]) => sum + count, 0);
+        inventory.thanksgiving += crates;
+        const cosmetics = [...(profile.earnedCosmetics || [])];
+        const brambleIcon = "images/ThanksGivingEvent/BrambleShark.png";
+        if (unclaimed.some(([points]) => points === 250) && !cosmetics.some(item => item.imagePath === brambleIcon)) {
+            cosmetics.push({ name: "Bramble Shark", imagePath: brambleIcon, eventReward: true, rarity: "legendary" });
+        }
+        transaction.update(ref, {
+            "thanksgivingEvent.claimedRewards": [...(state.claimedRewards || []), ...unclaimed.map(([points]) => String(points))],
+            crateInventory: inventory,
+            crateInventoryUpdatedAt: Math.max(Date.now(), getCrateInventoryUpdatedAt(profile) + 1),
+            earnedCosmetics: cosmetics
+        });
+        return crates;
+    });
+    if (currentUser?.uid !== uid) return;
+    await loadUserProfile();
+    if (granted && currentUser?.uid === uid) {
+        showNotification("Your unclaimed Thanksgiving rewards were added to your inventory.", "success", 4500);
+    }
+}
+
 async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
     if (!currentUser || !loadedProfile) return false;
     if (lastServerHydratedProfileUid !== currentUser.uid) {
@@ -8966,6 +9087,13 @@ async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
         return false;
     }
 
+    const uid = currentUser.uid;
+    try {
+        await claimRetiredThanksgivingRewards(uid, loadedProfile.thanksgivingEvent);
+    } catch (error) {
+        console.warn("Thanksgiving reward recovery failed:", error);
+    }
+    if (currentUser?.uid !== uid) return false;
     await initializeDailyLogin();
     await ensureLoginStreakRewards();
     await claimGlobalCladoselacheParticipationCrate({ silentIfUnavailable: true });
@@ -10341,7 +10469,7 @@ async function loadUserProfile(options = {}) {
         }
         loadEarnedCosmetics();
         maybeShowAdminCompensationNotice(userData);
-        return userData;
+        return { ...userData, thanksgivingEvent: statsData.thanksgivingEvent };
     } catch (error) {
         console.error("\u{274C} Error loading profile:", error);
         if (rethrowErrors) throw error;
