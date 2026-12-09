@@ -10,6 +10,149 @@
     display: none;
 }
 
+body.mode-v3-page .topbar .mode-header-actions > button:is(.home-btn, .sharchive-shortcut) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid #365669;
+    border-radius: 10px;
+    background: #112838;
+    color: #e0eef6;
+    box-shadow: none;
+    font: 700 .875rem/1.2 system-ui, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+body.mode-v3-page .topbar .mode-header-actions > button.sharchive-shortcut {
+    flex: 0 0 42px;
+    width: 42px;
+    padding: 0;
+    background: #123841;
+    border-color: #387779;
+    color: #a8f0e8;
+}
+
+body.mode-v3-page .mode-header-actions > .sharchive-shortcut[hidden] {
+    display: none;
+}
+
+.sharchive-shortcut svg {
+    width: 18px;
+    height: 18px;
+}
+
+body.mode-v3-page .topbar .mode-header-actions > button:is(.home-btn, .sharchive-shortcut):hover {
+    background: #1a4252;
+    border-color: #69c5cb;
+    color: #fff;
+    transform: none;
+    box-shadow: none;
+}
+
+html:has(#sharchive-dialog[open]) { overflow: hidden; }
+
+#sharchive-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    width: min(68rem, calc(100% - 1.25rem));
+    height: min(44rem, calc(100dvh - 1.25rem));
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    color: #e3eff7;
+    color-scheme: dark;
+    background: #0e2232;
+    border: 1px solid #416174;
+    border-radius: 14px;
+    box-shadow: 0 18px 60px #010a12b0;
+}
+
+#sharchive-dialog[open] { display: flex; flex-direction: column; }
+#sharchive-dialog::backdrop { background: #020b15bd; }
+
+.sharchive-dialog-header {
+    padding: 14px clamp(12px, 3vw, 24px);
+    border-bottom: 1px solid #416174;
+}
+
+.sharchive-dialog-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin-bottom: 10px;
+}
+
+#sharchive-dialog-title { color: inherit; margin: 0; font-size: 1.25rem; }
+.sharchive-count { color: #b4c9d8; font-size: .85rem; }
+
+#sharchive-dialog .sharchive-close {
+    margin-left: auto;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid #416174;
+    border-radius: 8px;
+    background: #152e41;
+    color: inherit;
+    font: 1.4rem/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+#sharchive-dialog input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 9px 12px;
+    border: 1px solid #567385;
+    border-radius: 8px;
+    background: #172f42;
+    color: inherit;
+    font: inherit;
+    font-size: max(1rem, 16px);
+}
+
+#sharchive-dialog input::placeholder { color: #afc3d2; }
+#sharchive-dialog :focus-visible { outline: 2px solid #76ddec; outline-offset: 2px; }
+#sharchive-dialog .sharchive-table-scroll:focus-visible { outline-offset: -3px; }
+
+.sharchive-table-scroll { flex: 1; min-height: 0; overflow: auto; }
+
+#sharchive-dialog table {
+    width: 100%;
+    min-width: 49rem;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+    font-size: .92rem;
+}
+
+#sharchive-dialog :is(th, td) { padding: 10px 14px; text-align: left; }
+#sharchive-dialog tbody tr:nth-child(even) { background: #142a3b; }
+#sharchive-dialog tbody th { color: #c7ecfa; font-weight: 600; }
+#sharchive-dialog thead th {
+    position: sticky;
+    top: 0;
+    background: #132e42;
+    border-bottom: 1px solid #416174;
+    white-space: nowrap;
+}
+
+body.mode-v3-page .mode-header-actions > :is(.home-btn, .sharchive-shortcut):focus-visible {
+    outline: 2px solid #76ddec;
+    outline-offset: 2px;
+}
+
 .mode-rules-backdrop {
     position: fixed;
     inset: 0;
@@ -123,7 +266,7 @@ body.shell-page .mode-rules-card button.mode-rules-done {
         width: 100%;
     }
 
-    body.mode-v3-page .mode-header-actions .home-btn {
+    body.mode-v3-page .topbar .mode-header-actions > button.home-btn {
         width: auto;
         flex: 1;
         padding-right: 8px;
