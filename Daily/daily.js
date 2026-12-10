@@ -1033,7 +1033,7 @@ function updateMysteryProfilePanel(animate = false) {
     const name = panel.querySelector(".mystery-profile-target strong");
     if (name) {
         const discovered = isMysteryProfileSpeciesDiscovered();
-        name.textContent = discovered ? getSpeciesNameLabel(targetShark) : "Unknown species";
+        name.innerHTML = discovered ? escapeHtml(targetShark.name) + getSpeciesScientificNameMarkup(targetShark) : "Unknown species";
         name.title = discovered ? targetShark.name : "";
     }
 
@@ -1613,7 +1613,7 @@ sharkGuessInput.addEventListener("input", function() {
         const guessedClass = isGuessed ? 'guessed' : '';
         const speciesName = encodeURIComponent(shark.name);
         const disabledAttr = isGuessed ? 'aria-disabled="true"' : `data-species-name="${speciesName}"`;
-        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}>${escapeHtml(getSpeciesNameLabel(shark))}</div>`;
+        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}><span class="species-common-name">${escapeHtml(shark.name)}</span>${getSpeciesScientificNameMarkup(shark)}</div>`;
     }).join("");
 
     suggestionsDiv.classList.add("active");
@@ -1969,7 +1969,7 @@ const card = document.createElement("div")
 card.className="guess-card"
 
 const nameColor = shark.name === targetShark.name ? "#00ff00" : "#ff0000"
-card.innerHTML = `<b style="color: ${nameColor};">${escapeHtml(getSpeciesNameLabel(shark))}</b> (click)`
+card.innerHTML = `<b style="color: ${nameColor};">${escapeHtml(shark.name)}</b> (click)${getSpeciesScientificNameMarkup(shark)}`
 
 
 const feedbackDiv = document.createElement("div")
@@ -2079,7 +2079,7 @@ let headerText = speciesMode.key === "nightmare" ? "NO MERCY. YOU WON." : alread
 win.innerHTML = `
 <button onclick="document.getElementById('win-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
 <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">${headerText}</h2>
-<p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(getSpeciesNameLabel(targetShark))}</b></p>
+<p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(targetShark.name)}</b>${getSpeciesScientificNameMarkup(targetShark)}</p>
 ${speciesMode.key === "nightmare" ? "" : `<p style="margin: 8px 0 14px;"><a href="${getSharkdleWikipediaUrl(targetShark.name)}" target="_blank" rel="noopener noreferrer" style="color: inherit; font-weight: 700; text-decoration: underline;">Learn more about the ${speciesMode.animal} on Wikipedia ↗</a></p>`}
 <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
         <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">You took ${guessesTaken} guess${guessesTaken !== 1 ? 'es' : ''}.</p>
@@ -2119,7 +2119,7 @@ let headerText = speciesMode.key === "nightmare" ? "YOU RAN OUT OF MERCY." : alr
 win.innerHTML = `
 <button onclick="document.getElementById('win-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
 <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">${headerText}</h2>
-<p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(getSpeciesNameLabel(targetShark))}</b></p>
+<p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(targetShark.name)}</b>${getSpeciesScientificNameMarkup(targetShark)}</p>
 ${speciesMode.key === "nightmare" ? `<p class="nightmare-insult">${insult}<br><small>Failure #${failureCount} · your normal streak is safe.</small></p>` : ""}
 <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
 ${speciesMode.key === "nightmare" ? "" : '<div style="margin: 20px 0; padding: 12px; background: rgba(255,0,0,0.1); border-radius: 6px; font-size: 14px; text-align: center; color: #ff4444; font-weight: 600;">Next puzzle: <span id="win-countdown">--:--:--</span></div>'}

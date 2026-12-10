@@ -1612,7 +1612,8 @@
 
         body.library-page .shark-card {
             max-width: none;
-            height: 310px;
+            height: auto;
+            min-height: 310px;
             border-radius: 12px;
             box-shadow: 0 18px 42px rgba(0,0,0,0.28);
         }
@@ -1627,6 +1628,28 @@
         body.library-page .card-back {
             border-radius: 12px;
             height: 100%;
+        }
+
+        body.library-page .card-inner {
+            display: grid;
+        }
+
+        body.library-page .shark-card .card-front {
+            position: relative;
+            min-height: 310px;
+            height: auto;
+        }
+
+        body.library-page .card-front-content {
+            gap: 12px;
+        }
+
+        body.library-page .species-scientific-name {
+            display: block;
+            margin: 4px 0;
+            color: #a9b9c7;
+            font: italic 400 0.85rem/1.25 'Barlow', sans-serif;
+            overflow-wrap: anywhere;
         }
 
         body.library-page .card-front,
@@ -1821,7 +1844,7 @@
     <div id="no-results" class="no-results" style="display:none;">No species found matching your search.</div>
     </main>
     <!-- Shark list -->
-    <script src="sharks.js?v=20261209-scientific-names"></script>
+    <script src="sharks.js?v=20261210-name-layout"></script>
     <script src="rays.js"></script>
     <script src="wiki-species-titles.js?v=1"></script>
     <script src="Library/library.js"></script>
@@ -2665,14 +2688,15 @@
                                         ${getSpeciesHistoryIndicatorHtml(shark.name)}
                                     </div>
                                     <div>
-                                        <div class="shark-name">${getSpeciesNameLabel(shark)}</div>
+                                        <div class="shark-name">${shark.name}</div>
+                                        ${getSpeciesScientificNameMarkup(shark)}
                                         <div class="shark-subtitle">${getCommonName(shark.family) || shark.family}</div>
                                     </div>
                                     <div class="flip-hint">Tap To Inspect</div>
                                 </div>
                             </div>
                             <div class="card-back">
-                                <div class="stat"><strong>Name:</strong> ${getSpeciesNameLabel(shark)}</div>
+                                <div class="stat"><strong>Name:</strong> ${shark.name}${getSpeciesScientificNameMarkup(shark)}</div>
                                 <div class="stat"><strong>Family:</strong> ${shark.family}${getCommonName(shark.family) ? `<br/><small>(${getCommonName(shark.family)})</small>` : ''}</div>
                                 <div class="stat"><strong>Order:</strong> ${shark.order}${getCommonName(shark.order) ? `<br/><small>(${getCommonName(shark.order)})</small>` : ''}</div>
                                 <div class="stat"><strong>Genus:</strong> ${shark.genus}</div>

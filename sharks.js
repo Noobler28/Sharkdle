@@ -692,10 +692,18 @@ function getShowScientificNames() {
     }
 }
 
-function getSpeciesNameLabel(species) {
-    return species.scientificName && getShowScientificNames()
-        ? species.name + " (" + species.scientificName + ")"
-        : species.name;
+function getVisibleScientificName(species) {
+    return getShowScientificNames() ? species.scientificName || "" : "";
+}
+
+function getSpeciesScientificNameMarkup(species) {
+    const scientificName = getVisibleScientificName(species);
+    if (!scientificName) return "";
+
+    const label = document.createElement("small");
+    label.className = "species-scientific-name";
+    label.textContent = scientificName;
+    return label.outerHTML;
 }
 
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {

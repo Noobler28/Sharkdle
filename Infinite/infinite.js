@@ -478,7 +478,7 @@ function updateMysteryProfilePanel(animate = false) {
     const name = panel.querySelector(".mystery-profile-target strong");
     if (name) {
         const discovered = isMysteryProfileSpeciesDiscovered();
-        name.textContent = discovered ? getSpeciesNameLabel(targetShark) : "Unknown species";
+        name.innerHTML = discovered ? escapeHtml(targetShark.name) + getSpeciesScientificNameMarkup(targetShark) : "Unknown species";
         name.title = discovered ? targetShark.name : "";
     }
 
@@ -980,7 +980,7 @@ function makeGuess() {
         winLoseScreen.innerHTML = `
             <button onclick="document.getElementById('win-lose-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
             <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">🎉 You Found It!</h2>
-            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(getSpeciesNameLabel(targetShark))}</b></p>
+            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(targetShark.name)}</b>${getSpeciesScientificNameMarkup(targetShark)}</p>
             <p style="margin: 8px 0 14px;"><a href="${getSharkdleWikipediaUrl(targetShark.name)}" target="_blank" rel="noopener noreferrer" style="color: inherit; font-weight: 700; text-decoration: underline;">Learn more about the ${speciesMode.animal} on Wikipedia ↗</a></p>
             <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
             <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">You took ${guessesTaken} guess${guessesTaken !== 1 ? 'es' : ''}.</p>
@@ -1020,7 +1020,7 @@ function makeGuess() {
         winLoseScreen.innerHTML = `
             <button onclick="document.getElementById('win-lose-screen').style.display='none'; document.getElementById('show-results-btn').style.display='block';" style="position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: rgba(0,0,0,0.3); border: none; border-radius: 50%; color: inherit; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; font-weight: bold;">×</button>
             <h2 style="margin-top: 0; font-size: 32px; margin-bottom: 20px;">😢 You Lost</h2>
-            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(getSpeciesNameLabel(targetShark))}</b></p>
+            <p style="font-size: 18px; margin: 10px 0; color: inherit;">The ${speciesMode.animal} was <b>${escapeHtml(targetShark.name)}</b>${getSpeciesScientificNameMarkup(targetShark)}</p>
             <p style="font-size: 16px; margin: 10px 0; opacity: 0.9;">Discovered in ${targetShark.yod}</p>
             <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 25px; justify-content: center;">
                 <button onclick="shareInfiniteResults()" style="padding: 12px 18px; font-size: 15px; cursor: pointer; background: #0097a7; border: none; border-radius: 6px; color: white; font-weight: bold; transition: filter 0.2s;">🦈 Share Results</button>
@@ -1048,7 +1048,7 @@ const card = document.createElement("div")
 card.className="guess-card"
 
 const nameColor = normalizeInput(shark.name) === normalizeInput(targetShark.name) ? "#00ff00" : "#ff0000"
-card.innerHTML = `<b style="color: ${nameColor};">${escapeHtml(getSpeciesNameLabel(shark))}</b> (click)`
+card.innerHTML = `<b style="color: ${nameColor};">${escapeHtml(shark.name)}</b> (click)${getSpeciesScientificNameMarkup(shark)}`
 
 const feedbackDiv = document.createElement("div")
 feedbackDiv.className="feedback"
@@ -1177,7 +1177,7 @@ sharkGuessInput.addEventListener("input", function() {
         const guessedClass = isGuessed ? 'guessed' : '';
         const speciesName = encodeURIComponent(shark.name);
         const disabledAttr = isGuessed ? 'aria-disabled="true"' : `data-species-name="${speciesName}"`;
-        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}>${escapeHtml(getSpeciesNameLabel(shark))}</div>`;
+        return `<div class="suggestion-item ${guessedClass}" ${disabledAttr}><span class="species-common-name">${escapeHtml(shark.name)}</span>${getSpeciesScientificNameMarkup(shark)}</div>`;
     }).join("");
 
     suggestionsDiv.classList.add("active");

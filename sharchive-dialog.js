@@ -37,19 +37,24 @@
     const fields = ["name", "order", "family", "genus", "size", "depth", "yod"];
     const catalogue = [...species.values()].sort((a, b) => a.name.localeCompare(b.name)).map(record => {
         const cells = fields.map(field => record[field] ?? "—");
-        cells[0] = getSpeciesNameLabel(record);
-        return { cells, searchable: cells.join(" ").toLowerCase() };
+        const scientificName = getVisibleScientificName(record);
+        return { cells, scientificName, searchable: [...cells, scientificName].join(" ").toLowerCase() };
     });
 
     function render() {
         const terms = search.value.trim().toLowerCase().split(/\s+/);
         const matches = catalogue.filter(record => terms.every(term => record.searchable.includes(term)));
         const rows = document.createDocumentFragment();
-        for (const { cells } of matches) {
+        for (const { cells, scientificName } of matches) {
             const row = rows.appendChild(document.createElement("tr"));
             const name = row.appendChild(document.createElement("th"));
             name.scope = "row";
             name.textContent = cells[0];
+            if (scientificName) {
+                const label = name.appendChild(document.createElement("small"));
+                label.className = "species-scientific-name";
+                label.textContent = scientificName;
+            }
             for (const value of cells.slice(1)) row.insertCell().textContent = value;
         }
         if (!matches.length) {
