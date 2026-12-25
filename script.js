@@ -3297,6 +3297,7 @@ const PEARL_SHOP_ITEMS = {
     "season-xp": { price: 3000, label: "Season 2x XP" }
 };
 const SOCIAL_REWARD_TASKS = [
+    { id: "whereswasp-youtube-2026", platform: "Support", action: "Subscribe to WheresWasp on YouTube", description: "Support our creator partner WheresWasp.", url: "https://www.youtube.com/@WheresWasp", icon: "fa-brands fa-youtube", pearls: 200 },
     { id: "sharkg33k-twitch-2026", platform: "Support", action: "Follow SharkG33k on Twitch", description: "Support our creator partner SharkG33k.", url: "https://www.twitch.tv/sharkg33k", icon: "fa-brands fa-twitch", pearls: 200 },
     { id: "lsfsw-twitch-2026", platform: "LSFSW", action: "Follow LSFSW on Twitch", description: "Support our collab partner on Twitch.", url: "https://www.twitch.tv/lsfsw", icon: "fa-brands fa-twitch", pearls: 200 },
     { id: "lsfsw-discord-2026", platform: "LSFSW", action: "Join the LSFSW Discord", description: "Meet the LSFSW community.", url: "https://discord.gg/RaDK6pyjQR", icon: "fa-brands fa-discord", pearls: 200 },
@@ -8680,6 +8681,7 @@ const levelRewards = [
 const redeemCodes = {
     'THANKYOU100': { xp: 10000, pearls: 1000, spins: 3, crates: { reef: 5 }, description: '10k XP + 1,000 Pearls + 3 bonus spins (no win needed) + 5 Cosmetic Crates' },
     'INTERVIEW2026': { spins: 3, description: '3 bonus daily spins' },
+    'MERRYSHARKMAS': { xp: 2500, pearls: 500, crates: { reef: 2 }, cosmetics: [{ imagePath: 'images/codePfp/SmoothtoothBlacktipShark.png', name: 'Smoothtooth Blacktip Shark' }], description: '2,500 XP + 500 Pearls + 2 Cosmetic Crates + Smoothtooth Blacktip Shark Profile Icon' },
     'CHRISTMAS2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'THANKSGIVING2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'SHARKDLE': { xp: 2500, cosmetics: [{ imagePath: 'images/codePfp/Shark17.png', name: 'Wobbegong Shark' }], description: '2.5k XP + Wobbegong Shark Profile Icon' },
@@ -8687,6 +8689,7 @@ const redeemCodes = {
     'UPDATE2': { xp: 1500, cosmetics: [{ imagePath: 'images/codePfp/Shark19.png', name: 'Goblin Shark' }], description: '1.5k XP + Goblin Shark Profile Icon' },
     'TIKTOK2026': { xp: 2000, cosmetics: [{ imagePath: 'images/codePfp/MantaRay.png', name: 'Manta Ray' }], description: '2k XP + Manta Ray Profile Icon' },
     'INSTAGRAM2026': { xp: 2000, cosmetics: [{ imagePath: 'images/codePfp/WhitespottedEagleRay.png', name: 'Whitespotted Eagle Ray' }], description: '2k XP + Whitespotted Eagle Ray Profile Icon' },
+    'WHERESWASP': { xp: 2000, cosmetics: [{ imagePath: 'images/codePfp/creators/WheresWasp.png', name: 'WheresWasp Creator' }], description: '2k XP + WheresWasp Creator Profile Icon' },
     'SHARKG33K': { xp: 2000, cosmetics: [{ imagePath: 'images/codePfp/creators/SharkG33k.png', name: 'SharkG33k Creator' }], description: '2k XP + SharkG33k Creator Profile Icon' },
     'LSFSW': { xp: 2000, pearls: 250, cosmetics: [{ imagePath: 'images/codePfp/creators/LSFSW.png', name: 'LSFSW Partner' }], description: '2k XP + 250 Pearls + LSFSW Partner Profile Icon' },
     'SUMMER2026': { xp: 3000, crates: { summer: 1 }, description: '3k XP + 1 Summer Crate' },
