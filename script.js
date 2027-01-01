@@ -8158,6 +8158,7 @@ allBadges.push(
     { id: "Paradise", name: "Paradise", emoji: "\u{1F334}", description: "A summer crate badge." },
     { id: "Christmas", name: "Christmas", emoji: "\u{1F384}", description: "A christmas crate badge." },
     { id: "advent-2026", name: "Advent 2026", emoji: "\u{1F381}", description: "Exclusive completion badge for opening all 31 Advent Calendar 2026 gifts.", rarity: "exclusive" },
+    { id: "new-year-shower-2027", name: "Havent showered since 2026", emoji: "🚿", description: "Signed in on January 1, 2027.", rarity: "legendary" },
     { id: "coal", name: "Coal", emoji: "🪨", description: "Open Santa Jaws’ December 25 Advent gift.", rarity: "exclusive" },
     { id: "gretel", name: "Gretel", emoji: "\u{1F386}", description: "Awarded for uncovering Gretchen's story in the New Year 2027 event.", rarity: "exclusive" },
     { id: "Present", name: "Present", emoji: "\u{1F381}", description: "A christmas crate badge." },
@@ -8295,7 +8296,6 @@ function updateProfileBadgeUI() {
 
 const profileTitleDefs = [
     { id: "", name: "No title", description: "Keep your profile title hidden." },
-    { id: "new-year-shower-2027", name: "Havent showered since 2026", description: "Signed in on January 1, 2027." },
     { id: "sharkdle-developer", name: "sharkdle developer", description: "The official Sharkdle developer title." }
 ];
 
@@ -8343,7 +8343,6 @@ function renderTitleSelection() {
     const equippedTitle = getEquippedProfileTitle(profileData);
     container.innerHTML = "";
 
-    container.parentElement.hidden = unlockedTitles.length <= 1;
     unlockedTitles.forEach(title => {
         const button = document.createElement("button");
         button.className = `title-option ${title.id === equippedTitle ? "active" : ""}`;
@@ -9086,19 +9085,52 @@ async function claimRetiredThanksgivingRewards(uid, eventState) {
     }
 }
 
-async function grantNewYearLoginTitle(uid, loadedProfile, today = getLocalDateKey()) {
+function showNewYearBadgePopup(uid, badge) {
+    const popup = document.createElement("dialog");
+    popup.setAttribute("aria-labelledby", "new-year-badge-name");
+    popup.style.cssText = "width:min(360px,90vw);padding:28px;text-align:center;color:#fff;background:linear-gradient(155deg,#154363,#081b30);border:2px solid #ffd47f;border-radius:22px;box-shadow:0 0 0 100vmax #02101dcc";
+    popup.innerHTML = `<strong style="color:#ffd47f">Legendary badge unlocked!</strong>
+        <div style="font-size:58px;margin:14px" aria-hidden="true">${badge.emoji}</div>
+        <h2 id="new-year-badge-name">${badge.name}</h2>
+        <p>Happy New Year! Your badge is saved in Profile → Badges.</p>
+        <form method="dialog"><button class="primary-btn" value="equip">Equip badge</button>
+        <button class="secondary-btn" value="later">Maybe later</button></form>`;
+    popup.addEventListener("close", () => {
+        popup.remove();
+        if (popup.returnValue === "equip" && currentUser?.uid === uid) setEquippedBadge(badge.id);
+    }, { once: true });
+    document.body.appendChild(popup);
+    popup.showModal();
+}
+
+async function grantNewYearLoginBadge(uid, loadedProfile, today = getLocalDateKey()) {
     const day = "2027-01-01";
-    if (today !== day && normalizeStoredDateValue(loadedProfile.lastLoginDate) !== day) return;
-    const profile = getCurrentProfileData();
     const id = "new-year-shower-2027";
-    if (currentUser?.uid !== uid || profile.unlockedTitles?.includes(id)) return;
-    profile.unlockedTitles = [...(profile.unlockedTitles || []), id];
-    saveUserProfileLocally(profile);
-    renderTitleSelection();
-    showNotification("Title unlocked: Havent showered since 2026! Equip it in Profile → Badges.", "success", 6500);
-    await db.collection("userStats").doc(uid).set({
-        unlockedTitles: firebase.firestore.FieldValue.arrayUnion(id)
-    }, { merge: true });
+    if (currentUser?.uid !== uid) return;
+    const profile = getCurrentProfileData();
+    const hadTitle = profile.unlockedTitles?.includes(id) || loadedProfile.unlockedTitles?.includes(id)
+        || profile.equippedTitle === id || loadedProfile.equippedTitle === id;
+    if (!hadTitle && today !== day && normalizeStoredDateValue(loadedProfile.lastLoginDate) !== day) return;
+    const alreadyOwned = profile.unlockedBadges?.includes(id) || loadedProfile.unlockedBadges?.includes(id);
+    if (alreadyOwned && !hadTitle) return;
+
+    const fields = firebase.firestore.FieldValue;
+    const changes = { unlockedBadges: fields.arrayUnion(id) };
+    if (hadTitle) {
+        changes.unlockedTitles = fields.arrayRemove(id);
+        if (profile.equippedTitle === id || loadedProfile.equippedTitle === id) changes.equippedTitle = "";
+    }
+    await db.collection("userStats").doc(uid).set(changes, { merge: true });
+    if (currentUser?.uid !== uid) return;
+    const latest = getCurrentProfileData();
+    const isNew = !alreadyOwned && !latest.unlockedBadges?.includes(id);
+    latest.unlockedBadges = [...new Set([...(latest.unlockedBadges || []), id])];
+    latest.unlockedTitles = (latest.unlockedTitles || []).filter(title => title !== id);
+    if (latest.equippedTitle === id) latest.equippedTitle = "";
+    saveUserProfileLocally(latest);
+    updateProfileBadgeUI();
+    renderProfileInventoryUI(latest);
+    if (isNew) showNewYearBadgePopup(uid, getBadgeMeta(id));
 }
 
 async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
@@ -9117,7 +9149,7 @@ async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
         console.warn("Thanksgiving reward recovery failed:", error);
     }
     if (currentUser?.uid !== uid) return false;
-    await grantNewYearLoginTitle(uid, loadedProfile).catch(error => console.warn("Login title sync failed:", error));
+    await grantNewYearLoginBadge(uid, loadedProfile).catch(error => console.warn("Login badge sync failed:", error));
     if (currentUser?.uid !== uid) return false;
     await initializeDailyLogin();
     await ensureLoginStreakRewards();
