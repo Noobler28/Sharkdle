@@ -8682,7 +8682,7 @@ const levelRewards = [
 const redeemCodes = {
     'THANKYOU100': { xp: 10000, pearls: 1000, spins: 3, crates: { reef: 5 }, description: '10k XP + 1,000 Pearls + 3 bonus spins (no win needed) + 5 Cosmetic Crates' },
     'INTERVIEW2026': { spins: 3, description: '3 bonus daily spins' },
-    'WELCOMETO2027': { xp: 27000, pearls: 2027, spins: 10, crates: { reef: 12 }, description: '27,000 XP + 2,027 Pearls + 10 bonus spins + 12 Cosmetic Crates' },
+    'WELCOMETO2027': { xp: 27000, pearls: 2027, spins: 10, crates: { reef: 12, newyears: 7 }, allowOffSeasonCrates: true, description: '27,000 XP + 2,027 Pearls + 10 bonus spins + 12 Cosmetic Crates + 7 New Years Crates' },
     'CHRISTMAS2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'THANKSGIVING2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'SHARKDLE': { xp: 2500, cosmetics: [{ imagePath: 'images/codePfp/Shark17.png', name: 'Wobbegong Shark' }], description: '2.5k XP + Wobbegong Shark Profile Icon' },
@@ -8699,14 +8699,14 @@ const redeemCodes = {
 
 const pendingRedeemCodeClaims = new Set();
 
-function applyCodeCrateRewards(profileData, crateRewards = {}) {
+function applyCodeCrateRewards(profileData, { crates: crateRewards = {}, allowOffSeasonCrates = false } = {}) {
     if (!crateRewards || typeof crateRewards !== "object") return [];
     const inventory = getCrateInventory(profileData);
     const granted = [];
     Object.entries(crateRewards).forEach(([crateId, amount]) => {
         const count = Math.max(0, Math.floor(Number(amount) || 0));
         if (!count || !crateDefinitions[crateId]) return;
-        if (isSeasonalCrateId(crateId) && !isSeasonalCrateThemeActive(crateId)) return;
+        if (!allowOffSeasonCrates && isSeasonalCrateId(crateId) && !isSeasonalCrateThemeActive(crateId)) return;
         inventory[crateId] = (inventory[crateId] || 0) + count;
         granted.push({ crateId, count, name: getCrateDefinition(crateId).name });
     });
@@ -12766,7 +12766,7 @@ async function redeemCode(inputId = "redeem-code-input", messageId = "redeem-mes
                 }
             }
 
-            const grantedCrates = applyCodeCrateRewards(userProfile, codeReward.crates);
+            const grantedCrates = applyCodeCrateRewards(userProfile, codeReward);
             const rewardSpins = normalizeDailySpinBonusCount(codeReward.spins);
             if (rewardSpins > 0) {
                 userProfile.dailySpinBonusSpins = normalizeDailySpinBonusCount(remoteProfile.dailySpinBonusSpins) + rewardSpins;
@@ -14142,7 +14142,7 @@ async function forceRedeemCode(code) {
             }
         }
 
-        const grantedCrates = applyCodeCrateRewards(userProfile, codeReward.crates);
+        const grantedCrates = applyCodeCrateRewards(userProfile, codeReward);
 
         saveUserProfileLocally(userProfile);
 
