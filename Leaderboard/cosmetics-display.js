@@ -236,7 +236,7 @@
         "images/codePfp/Shark19.png": "Redeem Code Reward",
         "images/codePfp/Shark26.png": "Anniversary Code Reward — Hammerhead Shark",
         "images/codePfp/MantaRay.png": "TikTok 2026 Code Reward — Manta Ray",
-        "images/codePfp/SmoothtoothBlacktipShark.png": "Smoothtooth Blacktip Shark — MERRYSHARKMAS Code Reward",
+        "images/codePfp/SmoothtoothBlacktipShark.png": "Smoothtooth Blacktip Shark — Christmas Day 2026",
         "images/codePfp/creators/WheresWasp.png": "WheresWasp Creator",
         "images/codePfp/WhitespottedEagleRay.png": "Instagram 2026 Code Reward — Whitespotted Eagle Ray",
         "images/loginPfp/Shark20.png": "Day 7 Login Streak Reward",

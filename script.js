@@ -4062,6 +4062,7 @@ function collectAllUnlockablePfps() {
     addEntry("Catshark", "images/leaderPfp/Daily/Shark1.png", { leaderReward: true });
     addEntry("Whitetip Reef Shark", "images/leaderPfp/Monthly/Shark1.png", { leaderReward: true });
     addEntry("Hammerhead Shark", "images/codePfp/Shark26.png", { codeReward: true });
+    addEntry("Smoothtooth Blacktip Shark", "images/codePfp/SmoothtoothBlacktipShark.png", { codeReward: true });
     addEntry("Bull Shark", "images/loginPfp/Shark20.png", { loginReward: true });
     addEntry("Zebra Shark", "images/christmasEvent/AdventRewards/ZebraShark.png", { calendarReward: true, source: "Advent 2026", rarity: "exclusive" });
     addEntry("Zebra Bullhead Shark", "images/NoMercy/ZebraBullheadShark.png", { rarity: "legendary", source: "No Mercy Mode" });
@@ -8681,7 +8682,7 @@ const levelRewards = [
 const redeemCodes = {
     'THANKYOU100': { xp: 10000, pearls: 1000, spins: 3, crates: { reef: 5 }, description: '10k XP + 1,000 Pearls + 3 bonus spins (no win needed) + 5 Cosmetic Crates' },
     'INTERVIEW2026': { spins: 3, description: '3 bonus daily spins' },
-    'MERRYSHARKMAS': { xp: 2500, pearls: 500, crates: { reef: 2 }, cosmetics: [{ imagePath: 'images/codePfp/SmoothtoothBlacktipShark.png', name: 'Smoothtooth Blacktip Shark' }], description: '2,500 XP + 500 Pearls + 2 Cosmetic Crates + Smoothtooth Blacktip Shark Profile Icon' },
+    'WELCOMETO2027': { xp: 27000, pearls: 2027, spins: 10, crates: { reef: 12 }, description: '27,000 XP + 2,027 Pearls + 10 bonus spins + 12 Cosmetic Crates' },
     'CHRISTMAS2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'THANKSGIVING2026': { pearls: 500, spins: 2, description: '500 Pearls + 2 bonus spins' },
     'SHARKDLE': { xp: 2500, cosmetics: [{ imagePath: 'images/codePfp/Shark17.png', name: 'Wobbegong Shark' }], description: '2.5k XP + Wobbegong Shark Profile Icon' },
@@ -11806,6 +11807,7 @@ function buildProfilePicPickerCatalog() {
         { imagePath: "images/codePfp/Shark18.png", name: "Greenland Shark", source: "Redeem code reward" },
         { imagePath: "images/codePfp/Shark19.png", name: "Goblin Shark", source: "Redeem code reward" },
         { imagePath: "images/codePfp/Shark26.png", name: "Hammerhead Shark", source: "Anniversary code reward" },
+        { imagePath: "images/codePfp/SmoothtoothBlacktipShark.png", name: "Smoothtooth Blacktip Shark", source: "Christmas Day 2026 code reward" },
         { imagePath: "images/codePfp/MantaRay.png", name: "Manta Ray", source: "TikTok 2026 code reward" },
         { imagePath: "images/codePfp/WhitespottedEagleRay.png", name: "Whitespotted Eagle Ray", source: "Instagram 2026 code reward" },
         { imagePath: "images/leaderPfp/Daily/Shark1.png", name: "Catshark", source: "Daily leaderboard #1" },
