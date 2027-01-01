@@ -9088,7 +9088,7 @@ async function claimRetiredThanksgivingRewards(uid, eventState) {
 function showNewYearBadgePopup(uid, badge) {
     const popup = document.createElement("dialog");
     popup.setAttribute("aria-labelledby", "new-year-badge-name");
-    popup.style.cssText = "width:min(360px,90vw);padding:28px;text-align:center;color:#fff;background:linear-gradient(155deg,#154363,#081b30);border:2px solid #ffd47f;border-radius:22px;box-shadow:0 0 0 100vmax #02101dcc";
+    popup.style.cssText = "position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(360px,90vw);height:fit-content;max-height:90dvh;overflow:auto;padding:28px;text-align:center;color:#fff;background:linear-gradient(155deg,#154363,#081b30);border:2px solid #ffd47f;border-radius:22px;box-shadow:0 0 0 100vmax #02101dcc";
     popup.innerHTML = `<strong style="color:#ffd47f">Legendary badge unlocked!</strong>
         <div style="font-size:58px;margin:14px" aria-hidden="true">${badge.emoji}</div>
         <h2 id="new-year-badge-name">${badge.name}</h2>

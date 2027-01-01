@@ -366,6 +366,7 @@
     }
 
     function normalizeBadgeId(badgeId) {
+        if (/^new[-_ ]year[-_ ]shower[-_ ]2027$/i.test(String(badgeId).trim())) return "new-year-shower-2027";
         return String(badgeId || "starter").trim() === "rollin'" ? "rollin" : String(badgeId || "starter").trim();
     }
 

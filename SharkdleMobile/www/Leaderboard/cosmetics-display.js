@@ -8,6 +8,7 @@
 
 
 
+        { id: "new-year-shower-2027", name: "Havent showered since 2026", emoji: "🚿" },
         { id: "starter", name: "Starter", emoji: "🦈" },
         { id: "dev", name: "Developer", emoji: "🖥️" },
         { id: "tester", name: "Tester", emoji: "🎮" },
@@ -95,6 +96,7 @@
     const BADGE_BY_ID = Object.fromEntries(LEADERBOARD_BADGES.map(badge => [badge.id, badge]));
 
     const BADGE_RARITY_BY_ID = {
+        "new-year-shower-2027": "legendary",
         starter: "core",
         tester: "code",
         dev: "special",
@@ -360,6 +362,7 @@
     }
 
     function normalizeBadgeId(badgeId) {
+        if (/^new[-_ ]year[-_ ]shower[-_ ]2027$/i.test(String(badgeId).trim())) return "new-year-shower-2027";
         return String(badgeId || "starter").trim() === "rollin'" ? "rollin" : String(badgeId || "starter").trim();
     }
 
