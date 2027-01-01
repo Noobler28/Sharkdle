@@ -8295,6 +8295,7 @@ function updateProfileBadgeUI() {
 
 const profileTitleDefs = [
     { id: "", name: "No title", description: "Keep your profile title hidden." },
+    { id: "new-year-shower-2027", name: "Havent showered since 2026", description: "Signed in on January 1, 2027." },
     { id: "sharkdle-developer", name: "sharkdle developer", description: "The official Sharkdle developer title." }
 ];
 
@@ -8342,6 +8343,7 @@ function renderTitleSelection() {
     const equippedTitle = getEquippedProfileTitle(profileData);
     container.innerHTML = "";
 
+    container.parentElement.hidden = unlockedTitles.length <= 1;
     unlockedTitles.forEach(title => {
         const button = document.createElement("button");
         button.className = `title-option ${title.id === equippedTitle ? "active" : ""}`;
@@ -9084,6 +9086,21 @@ async function claimRetiredThanksgivingRewards(uid, eventState) {
     }
 }
 
+async function grantNewYearLoginTitle(uid, loadedProfile, today = getLocalDateKey()) {
+    const day = "2027-01-01";
+    if (today !== day && normalizeStoredDateValue(loadedProfile.lastLoginDate) !== day) return;
+    const profile = getCurrentProfileData();
+    const id = "new-year-shower-2027";
+    if (currentUser?.uid !== uid || profile.unlockedTitles?.includes(id)) return;
+    profile.unlockedTitles = [...(profile.unlockedTitles || []), id];
+    saveUserProfileLocally(profile);
+    renderTitleSelection();
+    showNotification("Title unlocked: Havent showered since 2026! Equip it in Profile → Badges.", "success", 6500);
+    await db.collection("userStats").doc(uid).set({
+        unlockedTitles: firebase.firestore.FieldValue.arrayUnion(id)
+    }, { merge: true });
+}
+
 async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
     if (!currentUser || !loadedProfile) return false;
     if (lastServerHydratedProfileUid !== currentUser.uid) {
@@ -9099,6 +9116,8 @@ async function runPostProfileHydrationTasks(loadedProfile, options = {}) {
     } catch (error) {
         console.warn("Thanksgiving reward recovery failed:", error);
     }
+    if (currentUser?.uid !== uid) return false;
+    await grantNewYearLoginTitle(uid, loadedProfile).catch(error => console.warn("Login title sync failed:", error));
     if (currentUser?.uid !== uid) return false;
     await initializeDailyLogin();
     await ensureLoginStreakRewards();
