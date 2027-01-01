@@ -4834,6 +4834,7 @@ function renderCommunityBossEventModal() {
 }
 
 function openCommunityBossEventModal() {
+    if (COMMUNITY_BOSS_EVENT.id === "christmas-stethacanthus-2026") return;
     ensureCommunityBossStyles();
     const modal = ensureCommunityBossEventModal();
     renderCommunityBossEventModal();
@@ -5270,6 +5271,7 @@ function renderCommunityBossPanel() {
 }
 
 function setupCommunityBossEventListener() {
+    if (COMMUNITY_BOSS_EVENT.id === "christmas-stethacanthus-2026") return;
     const start = () => {
         const eventRef = getCommunityBossDocRef();
         if (!eventRef || communityBossUnsubscribe) return;
